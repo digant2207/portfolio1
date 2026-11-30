@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-11-28 13:12:23 IST",
-  "date": "2026-11-28",
+  "generated_at": "2026-11-30 09:15:57 IST",
+  "date": "2026-11-30",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
-      "price": 25607.2,
-      "change": -277.3,
-      "change_pct": -1.07,
-      "prev_close": 25884.5,
-      "status": "DOWN"
+      "price": 25774.9,
+      "change": 167.7,
+      "change_pct": 0.65,
+      "prev_close": 25607.2,
+      "status": "UP"
     },
     "SENSEX": {
       "name": "SENSEX",
@@ -23,15 +23,15 @@
     "portfolio_id": 2,
     "strategy": "Wyckoff Swing Delivery (5\u201310 Days)",
     "initial_capital": 100000.0,
-    "cash_balance": 100000.0,
-    "invested_capital": 0,
-    "positions_market_value": 0,
+    "cash_balance": 90486.7,
+    "invested_capital": 9513.3,
+    "positions_market_value": 9513.3,
     "total_portfolio_value": 100000.0,
     "realized_pnl": 0.0,
-    "unrealized_pnl": 0,
+    "unrealized_pnl": 0.0,
     "total_pnl": 0.0,
     "total_return_pct": 0.0,
-    "open_positions_count": 0
+    "open_positions_count": 1
   },
   "equity_history": [
     {
@@ -54,10 +54,63 @@
       "daily_pnl": 4621.05,
       "cum_pnl": 4621.05,
       "return_pct": 4.62
+    },
+    {
+      "date": "2026-11-30",
+      "value": 104621.05,
+      "daily_pnl": 0.0,
+      "cum_pnl": 4621.05,
+      "return_pct": 4.62
     }
   ],
-  "p2_positions": [],
+  "p2_positions": [
+    {
+      "id": 16,
+      "p2_watchlist_id": 51,
+      "stock_name": "POONAWALLA.NS",
+      "symbol": "POONAWALLA.NS",
+      "buy_price": 500.7,
+      "quantity": 19,
+      "invested_amount": 9513.3,
+      "stop_loss": 464.25,
+      "target_price": 542.43,
+      "sl_pct": 5.0,
+      "target_pct": 11.0,
+      "trailing_active": 0,
+      "trailing_sl": 464.25,
+      "sessions_held": 0,
+      "wyckoff_score": 78.78,
+      "phase_label": "PHASE_C_SPRING",
+      "buy_timestamp": "2026-11-30 03:45:41",
+      "current_price": 500.7,
+      "unrealized_pnl": 0.0,
+      "status": "OPEN",
+      "close_price": null,
+      "close_timestamp": null,
+      "realized_pnl": 0.0,
+      "exit_reason": null,
+      "initial_quantity": 19,
+      "partial_exit_done": 0,
+      "current_pnl": 0.0,
+      "current_pnl_pct": 0.0,
+      "current_value": 9513.3,
+      "effective_sl": 464.25
+    }
+  ],
   "p2_trades": [
+    {
+      "id": 18,
+      "position_id": 16,
+      "symbol": "POONAWALLA.NS",
+      "stock_name": "POONAWALLA.NS",
+      "trade_type": "BUY",
+      "price": 500.7,
+      "quantity": 19,
+      "total_value": 9513.3,
+      "timestamp": "2026-11-30 03:45:41",
+      "pnl": 0.0,
+      "exit_reason": null
+    },
     {
       "id": 17,
       "position_id": 15,
@@ -404,7 +457,7 @@
       "sl_pct": 5.0,
       "suggested_target": 542.43,
       "target_pct": 11.0,
-      "status": "PENDING",
+      "status": "TRIGGERED",
       "current_price": null,
       "last_checked": null,
       "created_at": "2026-09-30 11:31:15"
