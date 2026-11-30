@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-11-30 14:45:36 IST",
+  "generated_at": "2026-11-30 15:00:45 IST",
   "date": "2026-11-30",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
-      "price": 25927.4,
-      "change": 320.2,
-      "change_pct": 1.25,
+      "price": 25941.65,
+      "change": 334.45,
+      "change_pct": 1.31,
       "prev_close": 25607.2,
       "status": "UP"
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 84518.82,
-      "change": 1179.56,
-      "change_pct": 1.42,
+      "price": 84511.6,
+      "change": 1172.34,
+      "change_pct": 1.41,
       "prev_close": 83339.26,
       "status": "UP"
     }
@@ -25,12 +25,12 @@
     "initial_capital": 100000.0,
     "cash_balance": 71264.2,
     "invested_capital": 28735.8,
-    "positions_market_value": 28702.8,
-    "total_portfolio_value": 99967.0,
+    "positions_market_value": 28659.8,
+    "total_portfolio_value": 99924.0,
     "realized_pnl": 0.0,
-    "unrealized_pnl": -33.0,
-    "total_pnl": -33.0,
-    "total_return_pct": -0.03,
+    "unrealized_pnl": -76.0,
+    "total_pnl": -76.0,
+    "total_return_pct": -0.08,
     "open_positions_count": 3
   },
   "equity_history": [
@@ -82,8 +82,8 @@
       "wyckoff_score": 78.53,
       "phase_label": "PHASE_C_SPRING",
       "buy_timestamp": "2026-11-30 08:15:43",
-      "current_price": 1576.7,
-      "unrealized_pnl": -25.2,
+      "current_price": 1568.9,
+      "unrealized_pnl": -72.0,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -91,9 +91,9 @@
       "exit_reason": null,
       "initial_quantity": 6,
       "partial_exit_done": 0,
-      "current_pnl": -25.2,
-      "current_pnl_pct": -0.27,
-      "current_value": 9460.2,
+      "current_pnl": -72.0,
+      "current_pnl_pct": -0.76,
+      "current_value": 9413.4,
       "effective_sl": 1500.3
     },
     {
@@ -146,8 +146,8 @@
       "wyckoff_score": 82.58,
       "phase_label": "PHASE_D_MARKUP",
       "buy_timestamp": "2026-11-30 08:00:50",
-      "current_price": 4746.8,
-      "unrealized_pnl": -7.8,
+      "current_price": 4748.7,
+      "unrealized_pnl": -4.0,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -155,9 +155,9 @@
       "exit_reason": null,
       "initial_quantity": 2,
       "partial_exit_done": 0,
-      "current_pnl": -7.8,
-      "current_pnl_pct": -0.08,
-      "current_value": 9493.6,
+      "current_pnl": -4.0,
+      "current_pnl_pct": -0.04,
+      "current_value": 9497.4,
       "effective_sl": 4440.16
     }
   ],
