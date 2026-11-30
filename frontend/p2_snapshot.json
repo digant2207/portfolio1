@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-11-30 12:00:44 IST",
+  "generated_at": "2026-11-30 12:15:49 IST",
   "date": "2026-11-30",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
-      "price": 25847.0,
-      "change": 239.8,
-      "change_pct": 0.94,
+      "price": 25875.75,
+      "change": 268.55,
+      "change_pct": 1.05,
       "prev_close": 25607.2,
       "status": "UP"
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 84225.3,
-      "change": 886.04,
-      "change_pct": 1.06,
+      "price": 84250.98,
+      "change": 911.72,
+      "change_pct": 1.09,
       "prev_close": 83339.26,
       "status": "UP"
     }
@@ -23,15 +23,15 @@
     "portfolio_id": 2,
     "strategy": "Wyckoff Swing Delivery (5\u201310 Days)",
     "initial_capital": 100000.0,
-    "cash_balance": 71540.4,
-    "invested_capital": 28459.6,
-    "positions_market_value": 28854.95,
-    "total_portfolio_value": 100395.35,
+    "cash_balance": 61549.1,
+    "invested_capital": 38450.9,
+    "positions_market_value": 38829.4,
+    "total_portfolio_value": 100378.5,
     "realized_pnl": 0.0,
-    "unrealized_pnl": 395.35,
-    "total_pnl": 395.35,
-    "total_return_pct": 0.4,
-    "open_positions_count": 3
+    "unrealized_pnl": 378.5,
+    "total_pnl": 378.5,
+    "total_return_pct": 0.38,
+    "open_positions_count": 4
   },
   "equity_history": [
     {
@@ -64,6 +64,38 @@
     }
   ],
   "p2_positions": [
+    {
+      "id": 19,
+      "p2_watchlist_id": 9,
+      "stock_name": "TREL.NS",
+      "symbol": "TREL.NS",
+      "buy_price": 29.3,
+      "quantity": 341,
+      "invested_amount": 9991.3,
+      "stop_loss": 27.79,
+      "target_price": 31.59,
+      "sl_pct": 5.0,
+      "target_pct": 8.0,
+      "trailing_active": 0,
+      "trailing_sl": 27.79,
+      "sessions_held": 0,
+      "wyckoff_score": 70.83,
+      "phase_label": "PHASE_C_SPRING",
+      "buy_timestamp": "2026-11-30 06:45:33",
+      "current_price": 29.3,
+      "unrealized_pnl": 0.0,
+      "status": "OPEN",
+      "close_price": null,
+      "close_timestamp": null,
+      "realized_pnl": 0.0,
+      "exit_reason": null,
+      "initial_quantity": 341,
+      "partial_exit_done": 0,
+      "current_pnl": 0.0,
+      "current_pnl_pct": 0.0,
+      "current_value": 9991.3,
+      "effective_sl": 27.79
+    },
     {
       "id": 18,
       "p2_watchlist_id": 17,
@@ -114,8 +146,8 @@
       "wyckoff_score": 82.58,
       "phase_label": "PHASE_D_MARKUP",
       "buy_timestamp": "2026-11-30 04:00:54",
-      "current_price": 4728.4,
-      "unrealized_pnl": 72.0,
+      "current_price": 4725.2,
+      "unrealized_pnl": 65.6,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -123,9 +155,9 @@
       "exit_reason": null,
       "initial_quantity": 2,
       "partial_exit_done": 0,
-      "current_pnl": 72.0,
-      "current_pnl_pct": 0.77,
-      "current_value": 9456.8,
+      "current_pnl": 65.6,
+      "current_pnl_pct": 0.7,
+      "current_value": 9450.4,
       "effective_sl": 4440.16
     },
     {
@@ -146,8 +178,8 @@
       "wyckoff_score": 78.78,
       "phase_label": "PHASE_C_SPRING",
       "buy_timestamp": "2026-11-30 03:45:41",
-      "current_price": 507.85,
-      "unrealized_pnl": 135.85,
+      "current_price": 507.3,
+      "unrealized_pnl": 125.4,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -155,13 +187,26 @@
       "exit_reason": null,
       "initial_quantity": 19,
       "partial_exit_done": 0,
-      "current_pnl": 135.85,
-      "current_pnl_pct": 1.43,
-      "current_value": 9649.15,
+      "current_pnl": 125.4,
+      "current_pnl_pct": 1.32,
+      "current_value": 9638.7,
       "effective_sl": 464.25
     }
   ],
   "p2_trades": [
+    {
+      "id": 21,
+      "position_id": 19,
+      "symbol": "TREL.NS",
+      "stock_name": "TREL.NS",
+      "trade_type": "BUY",
+      "price": 29.3,
+      "quantity": 341,
+      "total_value": 9991.3,
+      "timestamp": "2026-11-30 06:45:33",
+      "pnl": 0.0,
+      "exit_reason": null
+    },
     {
       "id": 20,
       "position_id": 18,
@@ -837,7 +882,7 @@
       "sl_pct": 5.0,
       "suggested_target": 31.59,
       "target_pct": 8.0,
-      "status": "PENDING",
+      "status": "TRIGGERED",
       "current_price": null,
       "last_checked": null,
       "created_at": "2026-09-25 06:25:03"
