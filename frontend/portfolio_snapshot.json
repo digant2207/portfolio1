@@ -1,37 +1,37 @@
 {
-  "generated_at": "2026-11-30 10:00:40 IST",
+  "generated_at": "2026-11-30 10:15:42 IST",
   "date": "2026-11-30",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
-      "price": 25807.6,
-      "change": 200.4,
-      "change_pct": 0.78,
+      "price": 25794.25,
+      "change": 187.05,
+      "change_pct": 0.73,
       "prev_close": 25607.2,
       "status": "UP"
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 84134.55,
-      "change": 795.29,
-      "change_pct": 0.95,
+      "price": 84041.86,
+      "change": 702.6,
+      "change_pct": 0.84,
       "prev_close": 83339.26,
       "status": "UP"
     }
   },
   "portfolio": {
     "initial_capital": 100000.0,
-    "cash_balance": 86441.06,
-    "invested_capital": 9904.23,
-    "positions_market_value": 9829.18,
-    "total_portfolio_value": 96270.24,
-    "realized_pnl": -3654.71,
-    "unrealized_pnl": -75.05,
-    "total_pnl": -3729.76,
-    "total_return_pct": -3.73,
-    "open_positions_count": 1,
-    "today_realized_pnl": 259.49,
-    "today_trades_count": 5
+    "cash_balance": 96079.06,
+    "invested_capital": 0,
+    "positions_market_value": 0,
+    "total_portfolio_value": 96079.06,
+    "realized_pnl": -3920.94,
+    "unrealized_pnl": 0,
+    "total_pnl": -3920.94,
+    "total_return_pct": -3.92,
+    "open_positions_count": 0,
+    "today_realized_pnl": -6.74,
+    "today_trades_count": 6
   },
   "equity_history": [
     {
@@ -85,38 +85,27 @@
     },
     {
       "date": "2026-11-30",
-      "value": 96345.29,
-      "daily_pnl": 259.49,
-      "cum_pnl": -3654.71,
-      "return_pct": -3.65
+      "value": 96079.06,
+      "daily_pnl": -6.74,
+      "cum_pnl": -3920.94,
+      "return_pct": -3.92
     }
   ],
-  "positions": [
-    {
-      "id": 32,
-      "watchlist_id": 798,
-      "stock_name": "Vraj Iron and Steel Ltd",
-      "symbol": "VRAJ.NS",
-      "section": "above_200_dma",
-      "buy_price": 125.37,
-      "quantity": 79,
-      "invested_amount": 9904.23,
-      "stop_loss": 122.86,
-      "target_price": 131.64,
-      "buy_timestamp": "2026-09-30 04:00:48",
-      "current_price": 124.42,
-      "unrealized_pnl": -75.05,
-      "status": "OPEN",
-      "close_price": null,
-      "close_timestamp": null,
-      "realized_pnl": 0.0,
-      "exit_reason": null,
-      "current_pnl": -75.05,
-      "current_pnl_pct": -0.76,
-      "current_value": 9829.18
-    }
-  ],
+  "positions": [],
   "today_trades": [
+    {
+      "id": 65,
+      "position_id": 32,
+      "symbol": "VRAJ.NS",
+      "stock_name": "Vraj Iron and Steel Ltd",
+      "trade_type": "SELL",
+      "price": 122.0,
+      "quantity": 79,
+      "total_value": 9638.0,
+      "timestamp": "2026-11-30 04:45:40",
+      "pnl": -266.23,
+      "exit_reason": "STOP_LOSS_HIT"
+    },
     {
       "id": 64,
       "position_id": 9,
@@ -184,6 +173,19 @@
     }
   ],
   "all_trades": [
+    {
+      "id": 65,
+      "position_id": 32,
+      "symbol": "VRAJ.NS",
+      "stock_name": "Vraj Iron and Steel Ltd",
+      "trade_type": "SELL",
+      "price": 122.0,
+      "quantity": 79,
+      "total_value": 9638.0,
+      "timestamp": "2026-11-30 04:45:40",
+      "pnl": -266.23,
+      "exit_reason": "STOP_LOSS_HIT"
+    },
     {
       "id": 64,
       "position_id": 9,
@@ -911,8 +913,8 @@
       "dma_200": 126.18,
       "trigger_price": 127.0,
       "status": "PENDING",
-      "current_price": 111.4,
-      "last_checked": "2026-11-30 04:30:38",
+      "current_price": 110.4,
+      "last_checked": "2026-11-30 04:45:41",
       "created_at": "2026-09-24 12:49:21",
       "golden_cross": 0,
       "avg_volume_1m": 3735218.0,
@@ -922,11 +924,11 @@
       "dma_50": 121.02,
       "volume_today": 3890920.0,
       "vol_pct": 104.17,
-      "distance_pct": 12.28,
-      "abs_distance_pct": 12.28,
-      "proximity_pct": 87.7,
+      "distance_pct": 13.07,
+      "abs_distance_pct": 13.07,
+      "proximity_pct": 86.9,
       "is_crossed": false,
-      "est_quantity": 89,
+      "est_quantity": 90,
       "est_allocation": 10000.0
     }
   ],
@@ -936,12 +938,12 @@
     "initial_capital": 100000.0,
     "cash_balance": 71540.4,
     "invested_capital": 28459.6,
-    "positions_market_value": 28745.95,
-    "total_portfolio_value": 100286.35,
+    "positions_market_value": 28915.45,
+    "total_portfolio_value": 100455.85,
     "realized_pnl": 0.0,
-    "unrealized_pnl": 286.35,
-    "total_pnl": 286.35,
-    "total_return_pct": 0.29,
+    "unrealized_pnl": 455.85,
+    "total_pnl": 455.85,
+    "total_return_pct": 0.46,
     "open_positions_count": 3
   },
   "p2_positions": [
@@ -963,8 +965,8 @@
       "wyckoff_score": 74.85,
       "phase_label": "PHASE_C_SPRING",
       "buy_timestamp": "2026-11-30 04:15:36",
-      "current_price": 957.6,
-      "unrealized_pnl": 14.5,
+      "current_price": 974.9,
+      "unrealized_pnl": 187.5,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -972,9 +974,9 @@
       "exit_reason": null,
       "initial_quantity": 10,
       "partial_exit_done": 0,
-      "current_pnl": 14.5,
-      "current_pnl_pct": 0.15,
-      "current_value": 9576.0,
+      "current_pnl": 187.5,
+      "current_pnl_pct": 1.96,
+      "current_value": 9749.0,
       "effective_sl": 907.01
     },
     {
@@ -995,8 +997,8 @@
       "wyckoff_score": 82.58,
       "phase_label": "PHASE_D_MARKUP",
       "buy_timestamp": "2026-11-30 04:00:54",
-      "current_price": 4718.6,
-      "unrealized_pnl": 52.4,
+      "current_price": 4729.2,
+      "unrealized_pnl": 73.6,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -1004,9 +1006,9 @@
       "exit_reason": null,
       "initial_quantity": 2,
       "partial_exit_done": 0,
-      "current_pnl": 52.4,
-      "current_pnl_pct": 0.56,
-      "current_value": 9437.2,
+      "current_pnl": 73.6,
+      "current_pnl_pct": 0.78,
+      "current_value": 9458.4,
       "effective_sl": 4440.16
     },
     {
@@ -1027,8 +1029,8 @@
       "wyckoff_score": 78.78,
       "phase_label": "PHASE_C_SPRING",
       "buy_timestamp": "2026-11-30 03:45:41",
-      "current_price": 512.25,
-      "unrealized_pnl": 219.45,
+      "current_price": 510.95,
+      "unrealized_pnl": 194.75,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -1036,9 +1038,9 @@
       "exit_reason": null,
       "initial_quantity": 19,
       "partial_exit_done": 0,
-      "current_pnl": 219.45,
-      "current_pnl_pct": 2.31,
-      "current_value": 9732.75,
+      "current_pnl": 194.75,
+      "current_pnl_pct": 2.05,
+      "current_value": 9708.05,
       "effective_sl": 464.25
     }
   ],
