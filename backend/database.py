@@ -817,7 +817,14 @@ def get_portfolio_equity_history(portfolio_id: int = 1) -> List[Dict[str, Any]]:
     Computes daywise portfolio equity history (dates, values, returns) from trade ledger.
     """
     table = "trades" if portfolio_id == 1 else "p2_trades"
-    start_date = "2026-09-22" if portfolio_id == 1 else "2026-09-24"
+    from datetime import datetime
+    try:
+        import pytz
+        ist = pytz.timezone("Asia/Kolkata")
+        today_date = datetime.now(ist).strftime("%Y-%m-%d")
+    except Exception:
+        today_date = datetime.now().strftime("%Y-%m-%d")
+
     initial_cap = 100000.0
 
     with get_db() as conn:
@@ -832,8 +839,18 @@ def get_portfolio_equity_history(portfolio_id: int = 1) -> List[Dict[str, Any]]:
         """)
         rows = c.fetchall()
 
+    if not rows:
+        return [{
+            "date": today_date,
+            "value": initial_cap,
+            "daily_pnl": 0.0,
+            "cum_pnl": 0.0,
+            "return_pct": 0.0
+        }]
+
+    first_dt = rows[0]["dt"] if isinstance(rows[0], dict) else rows[0][0]
     history = [{
-        "date": start_date,
+        "date": first_dt or today_date,
         "value": initial_cap,
         "daily_pnl": 0.0,
         "cum_pnl": 0.0,
