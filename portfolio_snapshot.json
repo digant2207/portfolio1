@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-01 12:01:33 IST",
+  "generated_at": "2026-12-01 12:15:32 IST",
   "date": "2026-12-01",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
-      "price": 25884.95,
-      "change": -86.6,
-      "change_pct": -0.33,
+      "price": 25949.3,
+      "change": -22.25,
+      "change_pct": -0.09,
       "prev_close": 25971.55,
       "status": "DOWN"
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 84290.02,
-      "change": -731.0,
-      "change_pct": -0.86,
+      "price": 84304.69,
+      "change": -716.33,
+      "change_pct": -0.84,
       "prev_close": 85021.02,
       "status": "DOWN"
     }
@@ -649,6 +649,8 @@
       "last_5_high": 202.42,
       "dma_signal": "Golden Cross",
       "gc_trigger_date": "2026-11-25",
+      "must_buy": 0,
+      "source": "sheet_main",
       "distance_pct": 0.89,
       "abs_distance_pct": 0.89,
       "proximity_pct": 99.1,

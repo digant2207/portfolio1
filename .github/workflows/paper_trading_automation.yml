@@ -30,6 +30,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: "trading-engine"
+  cancel-in-progress: false
+
 jobs:
   run-engine:
     runs-on: ubuntu-latest
@@ -58,8 +62,8 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           TZ: 'Asia/Kolkata'
         run: |
-          CURRENT_HOUR=$(date +%H)
-          CURRENT_MIN=$(date +%M)
+          CURRENT_HOUR=$(date +%-H)
+          CURRENT_MIN=$(date +%-M)
           DAY_OF_WEEK=$(date +%u)
           MANUAL_INPUT="${{ github.event.inputs.manual_task }}"
 
@@ -84,8 +88,8 @@ jobs:
               echo "[+] Triggering Nightly Google Sheets Stock List Sync & Wyckoff Scan..."
               python scripts/cloud_runner.py --task fetch-sheets
               python scripts/cloud_runner.py --task wyckoff-scan
-            # 2. 18:30 IST Window -> Comprehensive Daily Report & Wyckoff Scan
-            elif [ "$CURRENT_HOUR" -eq 18 ] && [ "$CURRENT_MIN" -ge 25 ]; then
+            # 2. 18:30 IST Window (18:25 - 19:59 IST to tolerate cron delay) -> Wyckoff Scan & Daily Report
+            elif ([ "$CURRENT_HOUR" -eq 18 ] && [ "$CURRENT_MIN" -ge 25 ]) || [ "$CURRENT_HOUR" -eq 19 ]; then
               echo "[+] Triggering Wyckoff Screener & Daily 6:30 PM Report..."
               python scripts/cloud_runner.py --task wyckoff-scan
               python scripts/cloud_runner.py --task daily-report
@@ -96,7 +100,7 @@ jobs:
               python scripts/cloud_runner.py --task wyckoff-scan
             fi
 
-            # 2. Trading Hours Window (09:15 to 15:30 IST, Mon-Fri) -> trade cycle
+            # 3. Trading Hours Window (09:15 to 15:30 IST, Mon-Fri) -> trade cycle (includes 9:30 AM Bull Run sync)
             if [ "$DAY_OF_WEEK" -le 5 ]; then
               if ([ "$CURRENT_HOUR" -eq 9 ] && [ "$CURRENT_MIN" -ge 15 ]) || ([ "$CURRENT_HOUR" -ge 10 ] && [ "$CURRENT_HOUR" -le 14 ]) || ([ "$CURRENT_HOUR" -eq 15 ] && [ "$CURRENT_MIN" -le 30 ]); then
                 echo "[+] Triggering Market Hours Trade Cycle..."
@@ -115,5 +119,5 @@ jobs:
             echo "No database or snapshot changes to commit."
           else
             git commit -m "Auto-update portfolio state & Wyckoff snapshot"
-            git push
+            git push || (git pull --rebase && git push)
           fi

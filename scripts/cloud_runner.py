@@ -17,7 +17,7 @@ if sys.platform.startswith("win"):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-from backend.database import init_db, log_event, export_portfolio_snapshot
+from backend.database import init_db, log_event, export_portfolio_snapshot, export_p2_snapshot
 from backend.sheet_reader import fetch_and_process_sheets, fetch_and_process_bull_run_sheet
 from backend.trading_engine import run_trading_cycle
 from backend.notifier import send_daily_email_report
@@ -36,6 +36,7 @@ def main():
         print(f"Result: {msg}")
         if items:
             print(f"[+] Loaded {len(items)} candidate stocks into watchlist from Google Sheets.")
+        export_p2_snapshot()
         export_portfolio_snapshot()
         if not success:
             sys.exit(1)
@@ -44,6 +45,7 @@ def main():
         print("[*] Executing Cloud Task: bull-run-sync (9:30 AM IST Bull Run GTT & Must Buy Sheet)")
         success, msg, items = fetch_and_process_bull_run_sheet()
         print(f"Result: {msg}")
+        export_p2_snapshot()
         export_portfolio_snapshot()
         if not success:
             sys.exit(1)
@@ -68,6 +70,7 @@ def main():
         print(f"Portfolio 1 Result: {len(summary1.get('buys_triggered', []))} buys, {len(summary1.get('targets_hit', []))} targets, {len(summary1.get('stop_losses_hit', []))} stop-losses.")
         summary2 = run_p2_trading_cycle(force_market_open=False)
         print(f"Portfolio 2 Result: {len(summary2.get('buys_triggered', []))} buys, {len(summary2.get('targets_hit', []))} targets, {len(summary2.get('stop_losses_hit', []))} stop-losses.")
+        export_p2_snapshot()
         export_portfolio_snapshot()
 
     elif args.task == "p2-trade-cycle":
@@ -75,6 +78,7 @@ def main():
         from backend.trading_engine import run_p2_trading_cycle
         summary2 = run_p2_trading_cycle(force_market_open=False)
         print(f"Portfolio 2 Result: {len(summary2.get('buys_triggered', []))} buys, {len(summary2.get('targets_hit', []))} targets, {len(summary2.get('stop_losses_hit', []))} stop-losses.")
+        export_p2_snapshot()
         export_portfolio_snapshot()
 
     elif args.task == "export-snapshot":
@@ -84,14 +88,25 @@ def main():
 
     elif args.task in ("daily-report", "evening-report", "evening-watchlist"):
         print("[*] Executing Cloud Task: daily-report (Separate P1 & P2 6:30 PM Email & Telegram Reports)")
+        from backend.database import (
+            is_notification_sent, record_notification_sent,
+            increment_p2_session_counters
+        )
+        from datetime import datetime
+        import pytz
+        now_ist = datetime.now(pytz.timezone("Asia/Kolkata"))
+        today_str = now_ist.strftime("%Y-%m-%d")
+
+        # Increment Portfolio 2 holding session count once per weekday after market close (for 7-day Time Stop)
+        if now_ist.weekday() < 5 and not is_notification_sent(today_str, "P2_SESSION_INCREMENT"):
+            inc_cnt = increment_p2_session_counters()
+            record_notification_sent(today_str, "P2_SESSION_INCREMENT", f"Incremented {inc_cnt} P2 positions")
+            print(f"[+] Incremented sessions_held on {inc_cnt} open Portfolio 2 positions.")
+
         try:
             fetch_and_process_sheets()
         except Exception as e:
             print(f"[!] Warning fetching sheets before report: {e}")
-
-        from backend.database import is_notification_sent, record_notification_sent
-        from datetime import datetime
-        today_str = datetime.now().strftime("%Y-%m-%d")
 
         # 1. Send Portfolio 1 Daily Report Email
         from backend.notifier import send_p1_daily_email_report, send_p2_daily_email_report, notify_daily_summary_telegram
@@ -129,6 +144,7 @@ def main():
         except Exception as e:
             print(f"[!] Warning sending evening Wyckoff top 10: {e}")
 
+        export_p2_snapshot()
         export_portfolio_snapshot()
 
     elif args.task == "evening-wyckoff":
@@ -142,7 +158,7 @@ def main():
         from backend.wyckoff_analyzer import analyze_stock, result_to_dict, MIN_WYCKOFF_SCORE
         from backend.database import (
             get_all_watchlist, get_sheet_universe_symbols,
-            upsert_p2_watchlist, expire_unlisted_p2_watchlist_items, export_p2_snapshot
+            upsert_p2_watchlist, expire_unlisted_p2_watchlist_items
         )
         from datetime import datetime
 
@@ -178,6 +194,7 @@ def main():
 
         if passed:
             upsert_p2_watchlist(passed)
+        export_p2_snapshot()
         export_p2_snapshot()
         export_portfolio_snapshot()
         print(f"Result: Scanned {len(results)} stocks. {len(passed)} passed Wyckoff screening (score >= {MIN_WYCKOFF_SCORE}).")
