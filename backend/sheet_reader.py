@@ -133,18 +133,23 @@ def fetch_sheet_csv(sheet_id: str, gid: int = 0) -> Tuple[bool, str, str]:
         return False, f"Error fetching sheet {sheet_id}: {str(e)}", ""
 
 
-def parse_combined_sheet(csv_text: str) -> List[Dict[str, Any]]:
+def parse_combined_sheet(
+    csv_text: str,
+    gc_crossover_symbols: Optional[Dict[str, Dict[str, Any]]] = None,
+    symbol_overrides: Optional[Dict[str, str]] = None,
+) -> List[Dict[str, Any]]:
     """
     Parses single unified Google Sheet CSV.
     Expected columns: Symbol, Stock Name, Current Price (₹), Volume, 1 Month Avg Volume,
                      Vol. %, 5 DMA, 10 DMA, 20 DMA, 50 DMA (₹), 100 DMA, 200 DMA (₹),
-                     52W High (₹), 52W Low (₹), DMA Signal, Transetion Day, Trigger, Stop Loss
+                     52W High (₹), 52W Low (₹), DMA Signal, Last 5 Trading Session High (₹), Trigger, Stop Loss
 
     Applies trading logic:
-    - Filters: CMP > min_stock_price (₹20), 1M Avg Volume >= min_1m_avg_volume (10,000)
-    - Trend Section: 'above_200_dma' when CMP >= 200 DMA (only_above_200_dma = True)
-    - Trigger Price: Custom Trigger from sheet if specified, else 200 DMA + 1% (200 DMA * 1.01)
-    - Golden Cross: Trigger removed as requested; apply only 200 DMA + 1% and custom trigger price.
+    - Filters: CMP > min_stock_price (₹20), 1M Avg Volume >= min_1m_avg_volume (10,000), Vol. % >= 50%
+    - Rule A (200 DMA + 1%): CMP >= 200 DMA, CMP >= 50 DMA, CMP <= 200 DMA + 5%
+    - Rule B (Death Cross -> Golden Cross): If DMA Signal flipped from Death Cross to Golden Cross
+      within the last 5 trading sessions, bypasses the 5% cap and sets trigger_price = Last 5 Trading Session High (₹).
+    - Custom Trigger: Custom Trigger from sheet overrides if specified.
     """
     cfg = load_config()
     buffer_pct = cfg.get("trigger_buffer_pct", 1.0)
@@ -155,6 +160,8 @@ def parse_combined_sheet(csv_text: str) -> List[Dict[str, Any]]:
     min_vol_pct = cfg.get("min_volume_pct", 50.0)
     only_above_200 = cfg.get("only_above_200_dma", True)
     today_str = datetime.now().strftime("%Y-%m-%d")
+    gc_map = gc_crossover_symbols or {}
+    overrides = symbol_overrides or {}
     results = []
 
     reader = csv.DictReader(io.StringIO(csv_text))
@@ -169,6 +176,7 @@ def parse_combined_sheet(csv_text: str) -> List[Dict[str, Any]]:
                 continue
 
             symbol = clean_sheet_symbol(raw_symbol)
+            symbol = overrides.get(symbol, symbol)
             if not symbol:
                 continue
 
@@ -184,6 +192,12 @@ def parse_combined_sheet(csv_text: str) -> List[Dict[str, Any]]:
             if vol_pct <= 0 and volume > 0 and avg_vol_1m > 0:
                 vol_pct = round((volume / avg_vol_1m) * 100.0, 2)
             dma_signal = str(row.get("DMA Signal", "")).strip()
+            prev_dma_signal = str(row.get("Prev DMA Signal", "")).strip()
+            last_5_high = parse_number(
+                row.get("Last 5 Trading Session High (₹)")
+                or row.get("Last 5 Trading Session High")
+                or row.get("5D High")
+            )
 
             # Custom Trigger and Stop Loss from Google Sheet
             raw_trig_str = str(row.get("Trigger", "")).strip()
@@ -192,10 +206,29 @@ def parse_combined_sheet(csv_text: str) -> List[Dict[str, Any]]:
             raw_sl_str = str(row.get("Stop Loss", "")).strip()
             sheet_sl_val = parse_number(raw_sl_str) if raw_sl_str else 0.0
 
+            is_gc_crossover = (
+                "golden" in dma_signal.lower()
+                and (
+                    symbol in gc_map
+                    or "death" in prev_dma_signal.lower()
+                )
+                and last_5_high > 0
+            )
+            gc_trigger_date = ""
+            is_golden = False
+
             # If user explicitly specifies a trigger price in the sheet, prioritize it
             if sheet_trig_val > 0:
                 trigger_price = round(sheet_trig_val, 2)
                 section = "above_200_dma"
+            elif is_gc_crossover:
+                # Death Cross -> Golden Cross rule: trigger above Last 5 Trading Session High, bypass 5% cap
+                if cmp_val <= 0:
+                    continue
+                trigger_price = round(last_5_high, 2)
+                section = "above_200_dma"
+                is_golden = True
+                gc_trigger_date = str((gc_map.get(symbol) or {}).get("golden_cross_date") or today_str)
             else:
                 if cmp_val <= 0 or dma_200 <= 0:
                     continue
@@ -231,9 +264,6 @@ def parse_combined_sheet(csv_text: str) -> List[Dict[str, Any]]:
             if min_vol_pct > 0 and (has_vol_pct_col or vol_pct > 0) and vol_pct < min_vol_pct:
                 continue
 
-            # Golden cross trigger removed as of now: apply only 200 DMA + 1% and custom sheet triggers
-            is_golden = False
-
             results.append({
                 "report_date": today_str,
                 "stock_name": stock_name,
@@ -249,8 +279,10 @@ def parse_combined_sheet(csv_text: str) -> List[Dict[str, Any]]:
                 "avg_volume_1m": avg_vol_1m,
                 "volume_today": volume,
                 "vol_pct": vol_pct,
-                "golden_cross": 0,
-                "dma_signal": dma_signal
+                "golden_cross": 1 if is_golden else 0,
+                "last_5_high": round(last_5_high, 2) if last_5_high > 0 else 0.0,
+                "dma_signal": dma_signal,
+                "gc_trigger_date": gc_trigger_date,
             })
         except Exception:
             continue
@@ -258,12 +290,13 @@ def parse_combined_sheet(csv_text: str) -> List[Dict[str, Any]]:
     return results
 
 
-def extract_sheet_universe(csv_text: str) -> List[Dict[str, str]]:
+def extract_sheet_universe(csv_text: str) -> List[Dict[str, Any]]:
     """
-    Extracts all NSE symbols and BSE scrip codes from Column A of the Google Sheet.
+    Extracts all NSE symbols and BSE scrip codes from Column A of the Google Sheet,
+    plus DMA Signal and Last 5 Trading Session High when present.
     Works whether Column A has a header ('Symbol') or is a plain list of tickers/codes.
     """
-    items: List[Dict[str, str]] = []
+    items: List[Dict[str, Any]] = []
     seen = set()
     reader = csv.reader(io.StringIO(csv_text))
     rows = list(reader)
@@ -274,12 +307,25 @@ def extract_sheet_universe(csv_text: str) -> List[Dict[str, str]]:
     start_idx = 0
     first_cell = (rows[0][0] or "").strip().lower()
     stock_name_col = None
+    dma_signal_col = None
+    last_5_high_col = None
+    dma_50_col = None
+    dma_200_col = None
+
     if first_cell in header_tokens:
         start_idx = 1
         for idx, col in enumerate(rows[0]):
-            if (col or "").strip().lower() in {"stock name", "company", "name", "company name"}:
+            c = (col or "").strip().lower()
+            if c in {"stock name", "company", "name", "company name"}:
                 stock_name_col = idx
-                break
+            elif c in {"dma signal", "signal"}:
+                dma_signal_col = idx
+            elif c in {"last 5 trading session high (₹)", "last 5 trading session high", "5d high"}:
+                last_5_high_col = idx
+            elif c in {"50 dma (₹)", "50 dma"}:
+                dma_50_col = idx
+            elif c in {"200 dma (₹)", "200 dma"}:
+                dma_200_col = idx
 
     for row in rows[start_idx:]:
         if not row:
@@ -292,12 +338,77 @@ def extract_sheet_universe(csv_text: str) -> List[Dict[str, str]]:
             continue
         seen.add(sym)
         stock_name = (row[stock_name_col] or "").strip() if (stock_name_col is not None and len(row) > stock_name_col) else raw_sym
+        dma_sig = (row[dma_signal_col] or "").strip() if (dma_signal_col is not None and len(row) > dma_signal_col) else ""
+        last_5_high = parse_number(row[last_5_high_col]) if (last_5_high_col is not None and len(row) > last_5_high_col) else 0.0
+        dma_50 = parse_number(row[dma_50_col]) if (dma_50_col is not None and len(row) > dma_50_col) else 0.0
+        dma_200 = parse_number(row[dma_200_col]) if (dma_200_col is not None and len(row) > dma_200_col) else 0.0
         items.append({
             "symbol": sym,
             "raw_symbol": raw_sym,
             "stock_name": stock_name or raw_sym,
+            "dma_signal": dma_sig,
+            "last_5_high": last_5_high,
+            "dma_50": dma_50,
+            "dma_200": dma_200,
         })
     return items
+
+
+def _detect_initial_gc_crossovers(
+    universe_items: List[Dict[str, Any]],
+    existing_signals: Dict[str, Dict[str, Any]],
+    max_sessions: int = 5,
+) -> None:
+    """
+    On initial seed (when a symbol has no prior dma_signal in sheet_universe),
+    checks Yahoo Finance 50 SMA vs 200 SMA over the last ~6 sessions for any Golden Cross
+    stock whose 50 DMA is within 5% of 200 DMA, and sets golden_cross_date if crossed recently.
+    """
+    to_check = []
+    for it in universe_items:
+        sym = it["symbol"]
+        if (existing_signals.get(sym) or {}).get("dma_signal"):
+            continue  # Already tracked in DB history
+        if "golden" not in str(it.get("dma_signal") or "").lower():
+            continue
+        d50 = float(it.get("dma_50") or 0.0)
+        d200 = float(it.get("dma_200") or 0.0)
+        if d200 > 0 and abs(d50 - d200) / d200 <= 0.05:
+            to_check.append(it)
+
+    if not to_check:
+        return
+
+    try:
+        import yfinance as yf
+        syms = [it["symbol"] for it in to_check]
+        df = yf.download(tickers=syms, period="1y", interval="1d", progress=False, group_by="ticker", threads=True)
+        if df.empty:
+            return
+        for it in to_check:
+            sym = it["symbol"]
+            try:
+                t_df = df if len(syms) == 1 else (df[sym] if hasattr(df.columns, "levels") and sym in df.columns.levels[0] else None)
+                if t_df is None or "Close" not in t_df.columns:
+                    continue
+                closes = t_df["Close"].dropna()
+                if len(closes) < 205:
+                    continue
+                sma50 = closes.rolling(50).mean()
+                sma200 = closes.rolling(200).mean()
+                diff = (sma50 - sma200).dropna()
+                recent = diff.iloc[-(max_sessions + 1):]
+                if len(recent) < 2:
+                    continue
+                # Find if diff transitioned from <= 0 to > 0 within the last max_sessions bars
+                for i in range(1, len(recent)):
+                    if float(recent.iloc[i - 1]) <= 0 and float(recent.iloc[i]) > 0:
+                        it["golden_cross_date"] = str(recent.index[i].date())
+                        break
+            except Exception:
+                continue
+    except Exception:
+        pass
 
 
 def _resolve_sheet_tickers_with_yfinance(universe_items: List[Dict[str, str]]) -> Dict[str, str]:
@@ -456,17 +567,19 @@ def fetch_and_process_sheets() -> Tuple[bool, str, List[Dict[str, Any]]]:
 
     from .database import (
         replace_sheet_universe, expire_unlisted_watchlist_items,
-        expire_unlisted_p2_watchlist_items
+        expire_unlisted_p2_watchlist_items, get_sheet_universe_signal_map,
+        get_active_gc_crossover_symbols
     )
-    universe_symbols = replace_sheet_universe(universe_items)
+    existing_signals = get_sheet_universe_signal_map()
+    _detect_initial_gc_crossovers(universe_items, existing_signals, max_sessions=5)
+    universe_symbols = replace_sheet_universe(universe_items, max_gc_sessions=5)
+    gc_crossover_map = get_active_gc_crossover_symbols(max_sessions=5)
+    if gc_crossover_map:
+        log_event("INFO", f"Golden Cross Watch (Death->Golden <=5 sessions): {', '.join(gc_crossover_map.keys())}")
     log_event("INFO", f"Google Sheets Universe: Synced {len(universe_symbols)} stocks from Column A.")
 
     # 3. Parse Portfolio 1 candidates (plus yfinance fallback for rows that only list symbols in Col A)
-    candidates = parse_combined_sheet(csv_text)
-    if overrides:
-        for c in candidates:
-            if c["symbol"] in overrides:
-                c["symbol"] = overrides[c["symbol"]]
+    candidates = parse_combined_sheet(csv_text, gc_crossover_symbols=gc_crossover_map, symbol_overrides=overrides)
 
     # Check which symbols in Column A lacked CMP/200 DMA columns in the sheet
     rows_with_metrics = set()

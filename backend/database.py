@@ -85,6 +85,18 @@ def _setup_tables(conn):
         cursor.execute("ALTER TABLE watchlist ADD COLUMN dma_50 REAL DEFAULT 0")
     except Exception:
         pass
+    try:
+        cursor.execute("ALTER TABLE watchlist ADD COLUMN last_5_high REAL DEFAULT 0")
+    except Exception:
+        pass
+    try:
+        cursor.execute("ALTER TABLE watchlist ADD COLUMN dma_signal TEXT DEFAULT ''")
+    except Exception:
+        pass
+    try:
+        cursor.execute("ALTER TABLE watchlist ADD COLUMN gc_trigger_date TEXT DEFAULT ''")
+    except Exception:
+        pass
     
     # Auto-deduplicate watchlist: keep only the latest record per symbol for PENDING/REJECTED
     try:
@@ -258,9 +270,23 @@ def _setup_tables(conn):
             symbol TEXT PRIMARY KEY,
             raw_symbol TEXT,
             stock_name TEXT,
+            dma_signal TEXT DEFAULT '',
+            prev_dma_signal TEXT DEFAULT '',
+            golden_cross_date TEXT DEFAULT '',
+            last_5_high REAL DEFAULT 0.0,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    for col_def in [
+        "dma_signal TEXT DEFAULT ''",
+        "prev_dma_signal TEXT DEFAULT ''",
+        "golden_cross_date TEXT DEFAULT ''",
+        "last_5_high REAL DEFAULT 0.0",
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE sheet_universe ADD COLUMN {col_def}")
+        except Exception:
+            pass
     conn.commit()
 
 def get_db():
@@ -421,6 +447,10 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                         avg_volume_1m = CASE WHEN ? > 0 THEN ? ELSE avg_volume_1m END,
                         volume_today = CASE WHEN ? > 0 THEN ? ELSE volume_today END,
                         vol_pct = CASE WHEN ? > 0 THEN ? ELSE vol_pct END,
+                        golden_cross = ?,
+                        last_5_high = ?,
+                        dma_signal = ?,
+                        gc_trigger_date = ?,
                         status = 'TRIGGERED'
                     WHERE symbol = ?
                 """, (
@@ -430,6 +460,10 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                     avg_vol, avg_vol,
                     vol_today, vol_today,
                     vol_pct, vol_pct,
+                    int(item.get("golden_cross") or 0),
+                    float(item.get("last_5_high") or 0.0),
+                    str(item.get("dma_signal") or ""),
+                    str(item.get("gc_trigger_date") or ""),
                     sym
                 ))
                 continue
@@ -464,7 +498,10 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                         avg_volume_1m = CASE WHEN ? > 0 THEN ? ELSE avg_volume_1m END,
                         volume_today = CASE WHEN ? > 0 THEN ? ELSE volume_today END,
                         vol_pct = CASE WHEN ? > 0 THEN ? ELSE vol_pct END,
-                        golden_cross = 0,
+                        golden_cross = ?,
+                        last_5_high = ?,
+                        dma_signal = ?,
+                        gc_trigger_date = ?,
                         status = ?
                     WHERE id = ?
                 """, (
@@ -474,6 +511,10 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                     avg_vol, avg_vol,
                     vol_today, vol_today,
                     vol_pct, vol_pct,
+                    int(item.get("golden_cross") or 0),
+                    float(item.get("last_5_high") or 0.0),
+                    str(item.get("dma_signal") or ""),
+                    str(item.get("gc_trigger_date") or ""),
                     new_status,
                     row["id"]
                 ))
@@ -486,13 +527,18 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                 INSERT INTO watchlist (
                     report_date, stock_name, symbol, section,
                     cmp_report, dma_200, dma_50, trigger_price, status,
-                    golden_cross, avg_volume_1m, volume_today, vol_pct,
+                    golden_cross, last_5_high, dma_signal, gc_trigger_date,
+                    avg_volume_1m, volume_today, vol_pct,
                     sheet_trigger, sheet_stop_loss, sheet_stop_loss_raw
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 item["report_date"], item["stock_name"], sym,
                 item["section"], item["cmp_report"], item["dma_200"],
                 dma_50, item["trigger_price"], initial_status,
+                int(item.get("golden_cross") or 0),
+                float(item.get("last_5_high") or 0.0),
+                str(item.get("dma_signal") or ""),
+                str(item.get("gc_trigger_date") or ""),
                 avg_vol, vol_today, vol_pct,
                 sheet_trig, sheet_sl, sheet_sl_raw
             ))
@@ -527,13 +573,52 @@ def expire_unlisted_watchlist_items(active_symbols: List[str]) -> int:
         return cursor.rowcount
 
 
-def replace_sheet_universe(items: List[Dict[str, str]]) -> List[str]:
-    """Replaces the master stock universe table with the latest Column A list from Google Sheets."""
+def _count_weekdays_between(start_date_str: str, end_date_str: str) -> int:
+    """Counts trading weekdays (Mon-Fri) elapsed after start_date_str up to end_date_str."""
+    if not start_date_str or not end_date_str:
+        return 999
+    try:
+        from datetime import timedelta
+        d1 = datetime.strptime(start_date_str[:10], "%Y-%m-%d").date()
+        d2 = datetime.strptime(end_date_str[:10], "%Y-%m-%d").date()
+        if d2 <= d1:
+            return 0
+        count = 0
+        cur = d1 + timedelta(days=1)
+        while cur <= d2:
+            if cur.weekday() < 5:
+                count += 1
+            cur += timedelta(days=1)
+        return count
+    except Exception:
+        return 999
+
+
+def get_sheet_universe_signal_map() -> Dict[str, Dict[str, Any]]:
+    """Returns existing DMA signal state per symbol in sheet_universe."""
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT symbol, dma_signal, prev_dma_signal, golden_cross_date, last_5_high FROM sheet_universe"
+        ).fetchall()
+        return {r["symbol"]: dict(r) for r in rows}
+
+
+def replace_sheet_universe(items: List[Dict[str, Any]], max_gc_sessions: int = 5) -> List[str]:
+    """
+    Replaces the master stock universe table with the latest Column A list from Google Sheets
+    while preserving DMA signal transition history (Death Cross -> Golden Cross).
+    """
     if not items:
         return []
+    today_str = datetime.now().strftime("%Y-%m-%d")
     symbols = []
     seen = set()
     with get_db() as conn:
+        existing_rows = conn.execute(
+            "SELECT symbol, dma_signal, prev_dma_signal, golden_cross_date FROM sheet_universe"
+        ).fetchall()
+        existing_map = {r["symbol"]: dict(r) for r in existing_rows}
+
         conn.execute("DELETE FROM sheet_universe")
         for it in items:
             sym = (it.get("symbol") or "").strip().upper()
@@ -541,12 +626,73 @@ def replace_sheet_universe(items: List[Dict[str, str]]) -> List[str]:
                 continue
             seen.add(sym)
             symbols.append(sym)
+
+            new_sig = str(it.get("dma_signal") or "").strip().upper()
+            last_5_high = float(it.get("last_5_high") or 0.0)
+            prev_info = existing_map.get(sym, {})
+            old_sig = str(prev_info.get("dma_signal") or "").strip().upper()
+            old_prev_sig = str(prev_info.get("prev_dma_signal") or "").strip().upper()
+            old_gc_date = str(prev_info.get("golden_cross_date") or "").strip()
+
+            gc_date = ""
+            prev_sig_to_store = old_sig or old_prev_sig
+
+            if "GOLDEN" in new_sig:
+                if "DEATH" in old_sig:
+                    # Fresh flip detected directly from sheet history!
+                    gc_date = today_str
+                    prev_sig_to_store = old_sig
+                elif it.get("golden_cross_date"):
+                    # Initial seed detected from yfinance 50/200 SMA crossover check
+                    gc_date = str(it.get("golden_cross_date"))
+                elif old_gc_date and _count_weekdays_between(old_gc_date, today_str) <= max_gc_sessions:
+                    # Keep active within the 5-session watch window
+                    gc_date = old_gc_date
+            elif "DEATH" in new_sig:
+                gc_date = ""
+                if old_sig and old_sig != new_sig:
+                    prev_sig_to_store = old_sig
+
             conn.execute("""
-                INSERT INTO sheet_universe (symbol, raw_symbol, stock_name, updated_at)
-                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-            """, (sym, it.get("raw_symbol", ""), it.get("stock_name", sym)))
+                INSERT INTO sheet_universe (
+                    symbol, raw_symbol, stock_name, dma_signal, prev_dma_signal,
+                    golden_cross_date, last_5_high, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """, (
+                sym,
+                it.get("raw_symbol", ""),
+                it.get("stock_name", sym),
+                new_sig,
+                prev_sig_to_store,
+                gc_date,
+                last_5_high,
+            ))
         conn.commit()
     return symbols
+
+
+def get_active_gc_crossover_symbols(max_sessions: int = 5) -> Dict[str, Dict[str, Any]]:
+    """
+    Returns symbols currently in the 5-trading-session watch window after flipping
+    from Death Cross to Golden Cross.
+    """
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    active: Dict[str, Dict[str, Any]] = {}
+    with get_db() as conn:
+        rows = conn.execute("""
+            SELECT symbol, dma_signal, prev_dma_signal, golden_cross_date, last_5_high
+            FROM sheet_universe
+            WHERE golden_cross_date != '' AND golden_cross_date IS NOT NULL
+        """).fetchall()
+        for r in rows:
+            d = dict(r)
+            if "GOLDEN" not in str(d.get("dma_signal") or "").upper():
+                continue
+            elapsed = _count_weekdays_between(d["golden_cross_date"], today_str)
+            if elapsed <= max_sessions:
+                active[d["symbol"]] = d
+    return active
 
 
 def get_sheet_universe_symbols() -> List[str]:
@@ -626,8 +772,8 @@ def get_pending_watchlist() -> List[Dict[str, Any]]:
             if min_vol_pct > 0 and vol_pct > 0 and vol_pct < min_vol_pct:
                 continue
 
-            # Option 1 & Option 4 filter (unless custom sheet trigger)
-            if not it.get("sheet_trigger"):
+            # Option 1 & Option 4 filter (unless custom sheet trigger or Golden Cross 5D high signal)
+            if not it.get("sheet_trigger") and not it.get("golden_cross"):
                 cmp = it.get("current_price") or it.get("cmp_report", 0.0)
                 dma_200 = float(it.get("dma_200") or 0.0)
                 dma_50 = float(it.get("dma_50") or 0.0)
@@ -714,8 +860,8 @@ def get_nearest_breakout_candidates(limit: int = 10, min_price: float = None, mi
                     # In live mode without volume data, skip unverified stock
                     continue
 
-            # 3. Unless custom trigger from sheet, apply Option 1 & Option 4
-            if not item.get("sheet_trigger"):
+            # 3. Unless custom trigger or Golden Cross 5D high signal, apply Option 1 & Option 4
+            if not item.get("sheet_trigger") and not item.get("golden_cross"):
                 if require_50_dma and dma_50 > 0 and cmp < dma_50:
                     continue
                 if max_buffer_pct > 0 and dma_200 > 0 and cmp > round(dma_200 * (1 + (max_buffer_pct / 100.0)), 2):
@@ -841,8 +987,8 @@ def get_upcoming_trades(limit: int = 100) -> List[Dict[str, Any]]:
             dma_200 = float(it.get("dma_200") or 0.0)
             dma_50 = float(it.get("dma_50") or 0.0)
 
-            # Option 4 & Option 1 filters (unless custom sheet trigger)
-            if not it.get("sheet_trigger"):
+            # Option 4 & Option 1 filters (unless custom sheet trigger or Golden Cross 5D high signal)
+            if not it.get("sheet_trigger") and not it.get("golden_cross"):
                 if require_50_dma and dma_50 > 0 and cmp < dma_50:
                     continue
                 if max_buffer_pct > 0 and dma_200 > 0 and cmp > round(dma_200 * (1 + (max_buffer_pct / 100.0)), 2):

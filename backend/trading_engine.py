@@ -284,11 +284,15 @@ def run_trading_cycle(force_market_open: bool = False) -> Dict[str, Any]:
             cursor.execute("UPDATE watchlist SET current_price = ?, last_checked = CURRENT_TIMESTAMP WHERE id = ?", (cmp, item["id"]))
             
             trigger_price = item["trigger_price"]
+            is_gc = bool(item.get("golden_cross"))
             
-            # Condition 1: CMP >= 200 DMA + 1% Breakout Trigger (or Custom Sheet Trigger)
-            if cmp >= trigger_price:
-                # If standard breakout (not custom sheet trigger), apply Option 4 & Option 1 filters
-                if not item.get("sheet_trigger"):
+            # Condition 1:
+            # - Golden Cross (Death Cross -> Golden Cross): CMP strictly above Last 5 Trading Session High
+            # - Standard 200 DMA + 1% / Custom Trigger: CMP >= trigger_price
+            buy_triggered = (cmp > trigger_price) if is_gc else (cmp >= trigger_price)
+            if buy_triggered:
+                # If standard breakout (not custom sheet trigger or Golden Cross 5D high), apply Option 4 & Option 1 filters
+                if not item.get("sheet_trigger") and not is_gc:
                     dma_200 = float(item.get("dma_200") or 0.0)
                     dma_50 = float(item.get("dma_50") or 0.0)
 
@@ -381,7 +385,8 @@ def run_trading_cycle(force_market_open: bool = False) -> Dict[str, Any]:
                 current_pos_count += 1
                 open_symbols.add(sym)
                 
-                msg = f"🚀 BUY TRIGGERED: Bought {qty} shares of {sym} @ ₹{cmp} (Inv: ₹{invested}, SL: ₹{sl_price} [-2%], Tgt: ₹{target_price} [+5%])"
+                rule_tag = " [GOLDEN CROSS > 5D HIGH]" if is_gc else ""
+                msg = f"🚀 BUY TRIGGERED{rule_tag}: Bought {qty} shares of {sym} @ ₹{cmp} (Inv: ₹{invested}, SL: ₹{sl_price} [-2%], Tgt: ₹{target_price} [+5%])"
                 log_event("TRADE", msg, conn=conn)
                 
                 # Instant Telegram Notification
