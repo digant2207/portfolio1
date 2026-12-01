@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-01 10:30:53 IST",
+  "generated_at": "2026-12-01 10:45:44 IST",
   "date": "2026-12-01",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
-      "price": 25913.2,
-      "change": -58.35,
-      "change_pct": -0.22,
+      "price": 25921.4,
+      "change": -50.15,
+      "change_pct": -0.19,
       "prev_close": 25971.55,
       "status": "DOWN"
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 84665.61,
-      "change": -355.41,
-      "change_pct": -0.42,
+      "price": 84399.37,
+      "change": -621.65,
+      "change_pct": -0.73,
       "prev_close": 85021.02,
       "status": "DOWN"
     }
@@ -25,12 +25,12 @@
     "initial_capital": 100000.0,
     "cash_balance": 71088.08,
     "invested_capital": 28911.92,
-    "positions_market_value": 28484.36,
-    "total_portfolio_value": 99572.44,
+    "positions_market_value": 28454.52,
+    "total_portfolio_value": 99542.6,
     "realized_pnl": 0.0,
-    "unrealized_pnl": -427.56,
-    "total_pnl": -427.56,
-    "total_return_pct": -0.43,
+    "unrealized_pnl": -457.4,
+    "total_pnl": -457.4,
+    "total_return_pct": -0.46,
     "open_positions_count": 3
   },
   "equity_history": [
@@ -68,8 +68,8 @@
       "wyckoff_score": 81.54,
       "phase_label": "PHASE_D_MARKUP",
       "buy_timestamp": "2026-12-01 03:51:20",
-      "current_price": 1891.8,
-      "unrealized_pnl": -66.0,
+      "current_price": 1889.8,
+      "unrealized_pnl": -76.0,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -77,9 +77,9 @@
       "exit_reason": null,
       "initial_quantity": 5,
       "partial_exit_done": 0,
-      "current_pnl": -66.0,
-      "current_pnl_pct": -0.69,
-      "current_value": 9459.0,
+      "current_pnl": -76.0,
+      "current_pnl_pct": -0.8,
+      "current_value": 9449.0,
       "effective_sl": 1802.09
     },
     {
@@ -100,8 +100,8 @@
       "wyckoff_score": 82.58,
       "phase_label": "PHASE_D_MARKUP",
       "buy_timestamp": "2026-12-01 03:51:04",
-      "current_price": 4622.3,
-      "unrealized_pnl": -265.2,
+      "current_price": 4608.2,
+      "unrealized_pnl": -293.4,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -109,9 +109,9 @@
       "exit_reason": null,
       "initial_quantity": 2,
       "partial_exit_done": 0,
-      "current_pnl": -265.2,
-      "current_pnl_pct": -2.79,
-      "current_value": 9244.6,
+      "current_pnl": -293.4,
+      "current_pnl_pct": -3.09,
+      "current_value": 9216.4,
       "effective_sl": 4440.16
     },
     {
@@ -132,8 +132,8 @@
       "wyckoff_score": 83.08,
       "phase_label": "PHASE_D_MARKUP",
       "buy_timestamp": "2026-12-01 03:50:49",
-      "current_price": 222.29,
-      "unrealized_pnl": -96.36,
+      "current_price": 222.48,
+      "unrealized_pnl": -88.0,
       "status": "OPEN",
       "close_price": null,
       "close_timestamp": null,
@@ -141,9 +141,9 @@
       "exit_reason": null,
       "initial_quantity": 44,
       "partial_exit_done": 0,
-      "current_pnl": -96.36,
-      "current_pnl_pct": -0.98,
-      "current_value": 9780.76,
+      "current_pnl": -88.0,
+      "current_pnl_pct": -0.89,
+      "current_value": 9789.12,
       "effective_sl": 213.05
     }
   ],
