@@ -1271,12 +1271,28 @@ def get_p2_today_trades() -> List[Dict[str, Any]]:
 
 
 def get_p2_watchlist(limit: int = 50) -> List[Dict[str, Any]]:
-    """Returns Portfolio 2 Wyckoff watchlist (all statuses)."""
+    """
+    Returns active Portfolio 2 Wyckoff watchlist candidates (PENDING/REJECTED, score >= 70,
+    excluding already-open positions), sorted nearest-to-breakout first.
+    """
     with get_db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM p2_watchlist ORDER BY wyckoff_score DESC LIMIT ?", (limit,)
-        ).fetchall()
-        return [dict(r) for r in rows]
+        rows = conn.execute("""
+            SELECT * FROM p2_watchlist
+            WHERE status IN ('PENDING', 'REJECTED')
+              AND wyckoff_score >= 70
+              AND symbol NOT IN (SELECT symbol FROM p2_positions WHERE status = 'OPEN')
+            ORDER BY wyckoff_score DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+        items = [dict(r) for r in rows]
+        def _dist(it):
+            cmp = float(it.get("current_price") or it.get("cmp_report") or 0.0)
+            trig = float(it.get("entry_price") or it.get("resistance") or 0.0)
+            if cmp > 0 and trig > 0:
+                return abs(trig - cmp) / trig
+            return 999.0
+        items.sort(key=lambda it: (_dist(it), -float(it.get("wyckoff_score") or 0.0)))
+        return items
 
 
 def upsert_p2_watchlist(items: List[Dict[str, Any]]) -> int:

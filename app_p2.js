@@ -612,6 +612,9 @@ function renderWatchlist() {
     const rejected = getP2RejectedIds();
 
     let items = list.filter(item => {
+        if (item.status === "EXPIRED" || item.status === "TRIGGERED") return false;
+        if (Number(item.wyckoff_score || 0) < 70) return false;
+
         // Search filter
         if (p2State.searchTerm) {
             const s = p2State.searchTerm;
@@ -630,6 +633,16 @@ function renderWatchlist() {
         if (p2State.activeFilter === "CONFIRMED") return isTriggered;
         if (p2State.activeFilter === "PENDING") return !isTriggered;
         return true;
+    });
+
+    items.sort((a, b) => {
+        const cmpA = Number(a.current_price || a.cmp_report || 0);
+        const trigA = Number(a.entry_price || a.resistance || 0);
+        const cmpB = Number(b.current_price || b.cmp_report || 0);
+        const trigB = Number(b.entry_price || b.resistance || 0);
+        const distA = (cmpA > 0 && trigA > 0) ? Math.abs(trigA - cmpA) / trigA : 999;
+        const distB = (cmpB > 0 && trigB > 0) ? Math.abs(trigB - cmpB) / trigB : 999;
+        return distA - distB;
     });
 
     if (!items.length) {
