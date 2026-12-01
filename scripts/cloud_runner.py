@@ -118,12 +118,18 @@ def main():
 
     elif args.task == "wyckoff-scan":
         print("[*] Executing Cloud Task: wyckoff-scan (Wyckoff + VSA Swing Screener)")
-        from backend.wyckoff_analyzer import analyze_stock, result_to_dict
-        from backend.database import get_all_watchlist, upsert_p2_watchlist, export_p2_snapshot
+        from backend.wyckoff_analyzer import analyze_stock, result_to_dict, MIN_WYCKOFF_SCORE
+        from backend.database import (
+            get_all_watchlist, get_sheet_universe_symbols,
+            upsert_p2_watchlist, expire_unlisted_p2_watchlist_items, export_p2_snapshot
+        )
         from datetime import datetime
 
-        wl = get_all_watchlist(limit=100)
-        symbols = [w["symbol"] for w in wl if w.get("symbol")]
+        # Strictly use the Column A stock list from Google Sheets when available
+        symbols = get_sheet_universe_symbols()
+        if not symbols:
+            wl = get_all_watchlist(limit=500)
+            symbols = [w["symbol"] for w in wl if w.get("symbol")]
         if not symbols:
             symbols = [
                 "RELIANCE.NS", "TCS.NS", "INFY.NS", "HDFCBANK.NS", "ICICIBANK.NS",
@@ -132,7 +138,8 @@ def main():
 
         seen = set()
         unique = [s for s in symbols if not (s in seen or seen.add(s))]
-        print(f"[i] Scanning {len(unique)} candidate symbols...")
+        expire_unlisted_p2_watchlist_items(unique)
+        print(f"[i] Scanning {len(unique)} candidate symbols from Google Sheet universe...")
         results, passed = [], []
         today = datetime.now().strftime("%Y-%m-%d")
 
@@ -152,7 +159,7 @@ def main():
             upsert_p2_watchlist(passed)
         export_p2_snapshot()
         export_portfolio_snapshot()
-        print(f"Result: Scanned {len(results)} stocks. {len(passed)} passed Wyckoff screening (score >= 60).")
+        print(f"Result: Scanned {len(results)} stocks. {len(passed)} passed Wyckoff screening (score >= {MIN_WYCKOFF_SCORE}).")
 
 if __name__ == "__main__":
     main()

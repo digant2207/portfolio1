@@ -13,7 +13,7 @@ from .database import (
     get_db, log_event, get_pending_watchlist, get_open_positions,
     get_portfolio_summary, update_watchlist_price, get_sold_today_symbols,
     get_p2_open_positions, get_p2_portfolio_summary, get_p2_watchlist,
-    export_p2_snapshot, export_portfolio_snapshot
+    export_p2_snapshot, export_portfolio_snapshot, get_sheet_universe_symbols
 )
 from .market_data import (
     is_market_open, fetch_current_prices, fetch_market_quotes, fetch_monthly_average_volume
@@ -247,6 +247,7 @@ def run_trading_cycle(force_market_open: bool = False) -> Dict[str, Any]:
     open_positions = get_open_positions()
     open_symbols = {p["symbol"] for p in open_positions}
     sold_today_symbols = get_sold_today_symbols()
+    universe_symbols = set(get_sheet_universe_symbols())
 
     # Rule: If more than one candidate in upcoming trades, prioritize the one nearest to trigger
     def _trigger_distance(it):
@@ -267,6 +268,8 @@ def run_trading_cycle(force_market_open: bool = False) -> Dict[str, Any]:
                 continue
 
             sym = item["symbol"]
+            if universe_symbols and sym not in universe_symbols:
+                continue
             if sym in open_symbols:
                 continue
 
@@ -877,6 +880,9 @@ def run_p2_trading_cycle(force_market_open: bool = False, max_positions: int = 1
             """).fetchall()
 
             candidate_dicts = [dict(c) for c in candidates]
+            universe_symbols = set(get_sheet_universe_symbols())
+            if universe_symbols:
+                candidate_dicts = [c for c in candidate_dicts if c["symbol"] in universe_symbols]
             candidate_symbols = [c["symbol"] for c in candidate_dicts]
             candidate_quotes = fetch_current_prices(candidate_symbols) if candidate_symbols else {}
 

@@ -70,11 +70,10 @@ def scheduled_daily_630_report():
 
 def start_scheduler():
     if not scheduler.running:
-        # 1. Evening Google Sheets Window: Poll every 15 minutes between 17:00 and 18:15 IST
-        # Ensures fresh candidate data is ready before 18:30 report
+        # 1. Nightly Stock List Sync: Once a day at 21:30 IST to get updated NSE/BSE list from Google Sheets
         scheduler.add_job(
             scheduled_sheet_fetch,
-            CronTrigger(hour="17", minute="*/15", timezone=IST),
+            CronTrigger(hour=21, minute=30, timezone=IST),
             id="sheet_fetch_job",
             replace_existing=True
         )

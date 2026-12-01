@@ -251,6 +251,16 @@ def _setup_tables(conn):
             details TEXT
         )
     """)
+
+    # Master Stock Universe from Column A of Google Sheet
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS sheet_universe (
+            symbol TEXT PRIMARY KEY,
+            raw_symbol TEXT,
+            stock_name TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
     conn.commit()
 
 def get_db():
@@ -511,6 +521,51 @@ def expire_unlisted_watchlist_items(active_symbols: List[str]) -> int:
             UPDATE watchlist 
             SET status = 'EXPIRED' 
             WHERE status = 'PENDING' 
+              AND symbol NOT IN ({placeholders})
+        """, list(active_symbols))
+        conn.commit()
+        return cursor.rowcount
+
+
+def replace_sheet_universe(items: List[Dict[str, str]]) -> List[str]:
+    """Replaces the master stock universe table with the latest Column A list from Google Sheets."""
+    if not items:
+        return []
+    symbols = []
+    seen = set()
+    with get_db() as conn:
+        conn.execute("DELETE FROM sheet_universe")
+        for it in items:
+            sym = (it.get("symbol") or "").strip().upper()
+            if not sym or sym in seen:
+                continue
+            seen.add(sym)
+            symbols.append(sym)
+            conn.execute("""
+                INSERT INTO sheet_universe (symbol, raw_symbol, stock_name, updated_at)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+            """, (sym, it.get("raw_symbol", ""), it.get("stock_name", sym)))
+        conn.commit()
+    return symbols
+
+
+def get_sheet_universe_symbols() -> List[str]:
+    """Returns all normalized symbols currently in the Google Sheet Column A master list."""
+    with get_db() as conn:
+        rows = conn.execute("SELECT symbol FROM sheet_universe ORDER BY rowid ASC").fetchall()
+        return [r["symbol"] for r in rows]
+
+
+def expire_unlisted_p2_watchlist_items(active_symbols: List[str]) -> int:
+    """Marks any PENDING Portfolio 2 watchlist items not present in active_symbols as EXPIRED."""
+    if not active_symbols:
+        return 0
+    with get_db() as conn:
+        placeholders = ",".join("?" for _ in active_symbols)
+        cursor = conn.execute(f"""
+            UPDATE p2_watchlist
+            SET status = 'EXPIRED'
+            WHERE status = 'PENDING'
               AND symbol NOT IN ({placeholders})
         """, list(active_symbols))
         conn.commit()

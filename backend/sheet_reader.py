@@ -14,7 +14,7 @@ from .config import load_config
 from .database import log_event, add_watchlist_items
 
 # Default Unified Google Sheet ID (configurable via config.json)
-DEFAULT_SHEET_ID = "1EKaY7YGSgQWnPrs57naHhJCSHp7VJ_PvXdFhzBfow1w"
+DEFAULT_SHEET_ID = "1_rWhyap8gO-u8ehP1vDCiad-RwnFjGBCn2R5qiis4_A"
 
 GVIZ_URL_TEMPLATE = "https://docs.google.com/spreadsheets/d/{sheet_id}/gviz/tq?tqx=out:csv&gid={gid}"
 EXPORT_URL_TEMPLATE = "https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=csv&gid={gid}"
@@ -53,6 +53,14 @@ SYMBOL_ALIASES = {
     "AJANTA.NS": "519216.BO",
     "ANSAL": "ANSALBUIL.BO",
     "ANSAL.NS": "ANSALBUIL.BO",
+    "512068": "DECNGOLD.BO",
+    "512068.BO": "DECNGOLD.BO",
+    "544467": "NSDL.BO",
+    "544467.BO": "NSDL.BO",
+    "544783": "E2E.BO",
+    "544783.BO": "E2E.BO",
+    "GSPL": "GSPLTRANS.NS",
+    "GSPL.NS": "GSPLTRANS.NS",
 }
 
 def clean_sheet_symbol(raw_symbol: str) -> str:
@@ -250,14 +258,182 @@ def parse_combined_sheet(csv_text: str) -> List[Dict[str, Any]]:
     return results
 
 
+def extract_sheet_universe(csv_text: str) -> List[Dict[str, str]]:
+    """
+    Extracts all NSE symbols and BSE scrip codes from Column A of the Google Sheet.
+    Works whether Column A has a header ('Symbol') or is a plain list of tickers/codes.
+    """
+    items: List[Dict[str, str]] = []
+    seen = set()
+    reader = csv.reader(io.StringIO(csv_text))
+    rows = list(reader)
+    if not rows:
+        return items
+
+    header_tokens = {"symbol", "ticker", "stock", "stock symbol", "nse/bse", "code"}
+    start_idx = 0
+    first_cell = (rows[0][0] or "").strip().lower()
+    stock_name_col = None
+    if first_cell in header_tokens:
+        start_idx = 1
+        for idx, col in enumerate(rows[0]):
+            if (col or "").strip().lower() in {"stock name", "company", "name", "company name"}:
+                stock_name_col = idx
+                break
+
+    for row in rows[start_idx:]:
+        if not row:
+            continue
+        raw_sym = (row[0] or "").strip()
+        if not raw_sym or raw_sym.lower() in header_tokens:
+            continue
+        sym = clean_sheet_symbol(raw_sym)
+        if not sym or sym in seen:
+            continue
+        seen.add(sym)
+        stock_name = (row[stock_name_col] or "").strip() if (stock_name_col is not None and len(row) > stock_name_col) else raw_sym
+        items.append({
+            "symbol": sym,
+            "raw_symbol": raw_sym,
+            "stock_name": stock_name or raw_sym,
+        })
+    return items
+
+
+def _resolve_sheet_tickers_with_yfinance(universe_items: List[Dict[str, str]]) -> Dict[str, str]:
+    """
+    Verifies numeric BSE codes (.BO) or unresolved tickers via Yahoo Finance and maps any
+    non-resolving ticker (e.g. 512068.BO -> DECNGOLD.BO) using yfinance Search.
+    Returns mapping of old_symbol -> resolved_symbol.
+    """
+    overrides: Dict[str, str] = {}
+    candidates = [it for it in universe_items if it["symbol"].endswith(".BO") or it["raw_symbol"].strip().isdigit()]
+    if not candidates:
+        return overrides
+
+    try:
+        import yfinance as yf
+        check_syms = [it["symbol"] for it in candidates]
+        df = yf.download(tickers=check_syms, period="5d", progress=False, group_by="ticker", threads=True)
+        for it in candidates:
+            sym = it["symbol"]
+            has_data = False
+            try:
+                if len(check_syms) == 1:
+                    has_data = "Close" in df.columns and not df["Close"].dropna().empty
+                elif hasattr(df.columns, "levels") and sym in df.columns.levels[0]:
+                    has_data = not df[sym]["Close"].dropna().empty
+            except Exception:
+                has_data = False
+
+            if not has_data:
+                query = it.get("stock_name") or it.get("raw_symbol")
+                if not query:
+                    continue
+                try:
+                    quotes = yf.Search(query).quotes or []
+                    for q in quotes:
+                        q_sym = (q.get("symbol") or "").strip().upper()
+                        if q_sym.endswith(".BO") or q_sym.endswith(".NS"):
+                            overrides[sym] = q_sym
+                            break
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    return overrides
+
+
+def _build_candidates_from_yfinance(missing_items: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+    """
+    For any Column A symbols that have no CMP/200 DMA data in the Google Sheet,
+    computes CMP, 50 DMA, 200 DMA, and 1M avg volume via Yahoo Finance and applies Portfolio 1 rules.
+    """
+    if not missing_items:
+        return []
+    cfg = load_config()
+    buffer_pct = cfg.get("trigger_buffer_pct", 1.0)
+    max_buffer_pct = cfg.get("max_breakout_buffer_pct", 5.0)
+    require_50_dma = cfg.get("require_above_50_dma", True)
+    min_price = cfg.get("min_stock_price", 20.0)
+    min_volume = cfg.get("min_1m_avg_volume", 10000.0)
+    min_vol_pct = cfg.get("min_volume_pct", 50.0)
+    only_above_200 = cfg.get("only_above_200_dma", True)
+    today_str = datetime.now().strftime("%Y-%m-%d")
+
+    enriched: List[Dict[str, Any]] = []
+    try:
+        import yfinance as yf
+        syms = [it["symbol"] for it in missing_items]
+        df = yf.download(tickers=syms, period="1y", interval="1d", progress=False, group_by="ticker", threads=True)
+        if df.empty:
+            return enriched
+
+        for it in missing_items:
+            sym = it["symbol"]
+            try:
+                t_df = df if len(syms) == 1 else (df[sym] if hasattr(df.columns, "levels") and sym in df.columns.levels[0] else None)
+                if t_df is None or "Close" not in t_df.columns:
+                    continue
+                closes = t_df["Close"].dropna()
+                vols = t_df["Volume"].dropna() if "Volume" in t_df.columns else None
+                if len(closes) < 50:
+                    continue
+                cmp_val = round(float(closes.iloc[-1]), 2)
+                dma_50 = round(float(closes.tail(50).mean()), 2)
+                dma_200 = round(float(closes.tail(200).mean()), 2) if len(closes) >= 200 else round(float(closes.mean()), 2)
+                avg_vol_1m = round(float(vols.tail(21).mean()), 0) if (vols is not None and len(vols) > 0) else 0.0
+                vol_today = round(float(vols.iloc[-1]), 0) if (vols is not None and len(vols) > 0) else 0.0
+                vol_pct = round((vol_today / avg_vol_1m) * 100.0, 2) if avg_vol_1m > 0 else 0.0
+
+                if cmp_val <= min_price or dma_200 <= 0:
+                    continue
+                section = "above_200_dma" if cmp_val >= dma_200 else "below_200_dma"
+                if only_above_200 and section == "below_200_dma":
+                    continue
+                if require_50_dma and cmp_val < dma_50:
+                    continue
+                if max_buffer_pct > 0 and cmp_val > round(dma_200 * (1 + (max_buffer_pct / 100.0)), 2):
+                    continue
+                if avg_vol_1m > 0 and avg_vol_1m < min_volume:
+                    continue
+                if min_vol_pct > 0 and vol_pct > 0 and vol_pct < min_vol_pct:
+                    continue
+
+                enriched.append({
+                    "report_date": today_str,
+                    "stock_name": it.get("stock_name") or sym,
+                    "symbol": sym,
+                    "section": section,
+                    "cmp_report": cmp_val,
+                    "dma_200": dma_200,
+                    "dma_50": dma_50,
+                    "trigger_price": round(dma_200 * (1 + (buffer_pct / 100.0)), 2),
+                    "sheet_trigger": None,
+                    "sheet_stop_loss": None,
+                    "sheet_stop_loss_raw": None,
+                    "avg_volume_1m": avg_vol_1m,
+                    "volume_today": vol_today,
+                    "vol_pct": vol_pct,
+                    "golden_cross": 0,
+                    "dma_signal": ""
+                })
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return enriched
+
+
 def fetch_and_process_sheets() -> Tuple[bool, str, List[Dict[str, Any]]]:
     """
     Main entry point for Google Sheets ingestion.
     1. Fetches unified single Google Sheet as CSV.
-    2. Parses candidate stocks (incorporating custom Trigger and Stop Loss column values).
-    3. Adds qualified candidates to watchlist DB.
-    4. Checks open holdings against sheet Stop Loss — triggers immediate exit & Telegram alert if hit!
-    5. Dispatches evening watchlist notification (email + Telegram) once per day.
+    2. Extracts the full Column A stock universe (NSE symbols & BSE codes) and saves to sheet_universe.
+    3. Parses candidate stocks for Portfolio 1 (enriching symbols with missing sheet metrics via yfinance).
+    4. Expires any PENDING stocks in Portfolio 1 & Portfolio 2 that are no longer in Column A.
+    5. Checks open holdings against sheet Stop Loss — triggers immediate exit & Telegram alert if hit!
+    6. Dispatches evening watchlist notification (email + Telegram) once per day.
     Returns (success, message, candidates).
     """
     cfg = load_config()
@@ -270,13 +446,60 @@ def fetch_and_process_sheets() -> Tuple[bool, str, List[Dict[str, Any]]]:
         log_event("ERROR", f"Failed to fetch Google Sheet ({sheet_id}): {msg}")
         return False, f"Google Sheet fetch failed: {msg}", []
 
-    # 2. Parse candidates
-    candidates = parse_combined_sheet(csv_text)
-    if not candidates:
-        log_event("INFO", "Google Sheet fetched successfully, but no stocks matched current screening filters.")
-        return True, "No candidate stocks matched current screening filters.", []
+    # 2. Extract Column A master stock list and resolve any unmapped BSE numeric codes
+    universe_items = extract_sheet_universe(csv_text)
+    overrides = _resolve_sheet_tickers_with_yfinance(universe_items)
+    if overrides:
+        for it in universe_items:
+            if it["symbol"] in overrides:
+                it["symbol"] = overrides[it["symbol"]]
 
-    # 3. Sort candidates: Custom Triggers first, then nearest to trigger price (proximity)
+    from .database import (
+        replace_sheet_universe, expire_unlisted_watchlist_items,
+        expire_unlisted_p2_watchlist_items
+    )
+    universe_symbols = replace_sheet_universe(universe_items)
+    log_event("INFO", f"Google Sheets Universe: Synced {len(universe_symbols)} stocks from Column A.")
+
+    # 3. Parse Portfolio 1 candidates (plus yfinance fallback for rows that only list symbols in Col A)
+    candidates = parse_combined_sheet(csv_text)
+    if overrides:
+        for c in candidates:
+            if c["symbol"] in overrides:
+                c["symbol"] = overrides[c["symbol"]]
+
+    # Check which symbols in Column A lacked CMP/200 DMA columns in the sheet
+    rows_with_metrics = set()
+    try:
+        for raw_row in csv.DictReader(io.StringIO(csv_text)):
+            row = {k.strip(): v.strip() for k, v in raw_row.items() if k}
+            raw_sym = row.get("Symbol", "")
+            if not raw_sym:
+                continue
+            sym = clean_sheet_symbol(raw_sym)
+            sym = overrides.get(sym, sym)
+            cmp_v = parse_number(row.get("Current Price (₹)") or row.get("Current Price") or row.get("CMP"))
+            dma_v = parse_number(row.get("200 DMA (₹)") or row.get("200 DMA"))
+            if cmp_v > 0 and dma_v > 0:
+                rows_with_metrics.add(sym)
+    except Exception:
+        pass
+
+    missing_metric_items = [it for it in universe_items if it["symbol"] not in rows_with_metrics]
+    if missing_metric_items:
+        candidates.extend(_build_candidates_from_yfinance(missing_metric_items))
+
+    # Clean up both watchlists so trades are ONLY taken from the current Column A list
+    expired_p2 = expire_unlisted_p2_watchlist_items(universe_symbols)
+    if expired_p2 > 0:
+        log_event("INFO", f"Portfolio 2 cleanup: Expired {expired_p2} stocks removed from Google Sheet.")
+
+    if not candidates:
+        expired_p1 = expire_unlisted_watchlist_items(universe_symbols)
+        log_event("INFO", f"Google Sheet fetched ({len(universe_symbols)} stocks in Col A), but 0 stocks matched Portfolio 1 200 DMA screening filters (expired {expired_p1} old items).")
+        return True, f"Synced {len(universe_symbols)} stocks from Column A; 0 matched Portfolio 1 breakout filters right now.", []
+
+    # 4. Sort candidates: Custom Triggers first, then nearest to trigger price (proximity)
     custom_trig_count = sum(1 for c in candidates if c.get("sheet_trigger"))
     dma_trig_count = len(candidates) - custom_trig_count
     candidates.sort(key=lambda x: (
@@ -286,13 +509,12 @@ def fetch_and_process_sheets() -> Tuple[bool, str, List[Dict[str, Any]]]:
         x["symbol"]
     ))
 
-    # 4. Add to watchlist DB & expire non-qualifying PENDING items
-    from .database import expire_unlisted_watchlist_items
+    # 5. Add to watchlist DB & expire non-qualifying PENDING items
     added = add_watchlist_items(candidates)
     active_symbols = [c["symbol"] for c in candidates]
     expired_count = expire_unlisted_watchlist_items(active_symbols)
     if expired_count > 0:
-        log_event("INFO", f"Watchlist cleanup: Expired {expired_count} stocks no longer meeting screening rules.")
+        log_event("INFO", f"Watchlist cleanup: Expired {expired_count} stocks no longer meeting screening rules or removed from sheet.")
     log_event("INFO", f"Google Sheets: Parsed {len(candidates)} candidate stocks ({custom_trig_count} custom triggers, {dma_trig_count} 200 DMA + 1% triggers). {added} new added to watchlist.")
 
     # 5. Check if any currently open position has an indicated Stop Loss in the sheet

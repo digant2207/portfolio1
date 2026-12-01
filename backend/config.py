@@ -36,7 +36,7 @@ DEFAULT_CONFIG = {
     "only_above_200_dma": True, # Strictly buy only stocks above 200 DMA; exclude below 200 DMA
     
     # Google Sheets Data Source (Unified Sheet)
-    "google_sheet_id": "1EKaY7YGSgQWnPrs57naHhJCSHp7VJ_PvXdFhzBfow1w",
+    "google_sheet_id": "1_rWhyap8gO-u8ehP1vDCiad-RwnFjGBCn2R5qiis4_A",
     
     # Gmail SMTP Configuration (for sending notifications only)
     "gmail_user": "",
