@@ -752,9 +752,10 @@ def manual_close_p2_position(position_id: int) -> bool:
         prices = fetch_current_prices([sym])
         cmp = prices.get(sym, pos["current_price"] or pos["buy_price"])
         res = execute_p2_sell(dict(pos), cmp, exit_reason="MANUAL", conn=conn)
-        export_p2_snapshot()
-        export_portfolio_snapshot()
-        return not res.get("already_closed") and "error" not in res
+        conn.commit()
+    export_p2_snapshot()
+    export_portfolio_snapshot()
+    return not res.get("already_closed") and "error" not in res
 
 
 def run_p2_trading_cycle(force_market_open: bool = False, max_positions: int = 10, position_size: float = 10000.0, auto_buy: bool = True) -> Dict[str, Any]:
