@@ -37,6 +37,7 @@ DEFAULT_CONFIG = {
     
     # Google Sheets Data Source (Unified Sheet)
     "google_sheet_id": "1_rWhyap8gO-u8ehP1vDCiad-RwnFjGBCn2R5qiis4_A",
+    "bull_run_sheet_gid": 27029997,
     
     # Gmail SMTP Configuration (for sending notifications only)
     "gmail_user": "",

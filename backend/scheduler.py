@@ -10,7 +10,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from .database import log_event
-from .sheet_reader import fetch_and_process_sheets
+from .sheet_reader import fetch_and_process_sheets, fetch_and_process_bull_run_sheet
 from .trading_engine import run_trading_cycle
 from .notifier import send_daily_email_report
 
@@ -21,6 +21,13 @@ def scheduled_sheet_fetch():
     log_event("INFO", "Scheduled task: Fetching watchlist from Google Sheets...")
     success, msg, items = fetch_and_process_sheets()
     log_event("INFO" if success else "WARNING", f"Sheet fetch result: {msg}")
+
+def scheduled_bull_run_fetch():
+    log_event("INFO", "Scheduled 9:30 AM IST task: Fetching Bull Run GTT & Must Buy sheet...")
+    success, msg, items = fetch_and_process_bull_run_sheet()
+    log_event("INFO" if success else "WARNING", f"Bull Run sheet fetch result: {msg}")
+    if success:
+        run_trading_cycle(force_market_open=False)
 
 def scheduled_market_check():
     # Only runs during market hours or if forced
@@ -75,6 +82,14 @@ def start_scheduler():
             scheduled_sheet_fetch,
             CronTrigger(hour=21, minute=30, timezone=IST),
             id="sheet_fetch_job",
+            replace_existing=True
+        )
+
+        # 1b. Morning Bull Run Sync: Every trading morning at 09:30 IST
+        scheduler.add_job(
+            scheduled_bull_run_fetch,
+            CronTrigger(day_of_week="mon-fri", hour=9, minute=30, timezone=IST),
+            id="bull_run_fetch_job",
             replace_existing=True
         )
         

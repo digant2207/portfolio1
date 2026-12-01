@@ -97,6 +97,14 @@ def _setup_tables(conn):
         cursor.execute("ALTER TABLE watchlist ADD COLUMN gc_trigger_date TEXT DEFAULT ''")
     except Exception:
         pass
+    try:
+        cursor.execute("ALTER TABLE watchlist ADD COLUMN must_buy INTEGER DEFAULT 0")
+    except Exception:
+        pass
+    try:
+        cursor.execute("ALTER TABLE watchlist ADD COLUMN source TEXT DEFAULT 'sheet_main'")
+    except Exception:
+        pass
     
     # Auto-deduplicate watchlist: keep only the latest record per symbol for PENDING/REJECTED
     try:
@@ -451,6 +459,8 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                         last_5_high = ?,
                         dma_signal = ?,
                         gc_trigger_date = ?,
+                        must_buy = ?,
+                        source = ?,
                         status = 'TRIGGERED'
                     WHERE symbol = ?
                 """, (
@@ -464,6 +474,8 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                     float(item.get("last_5_high") or 0.0),
                     str(item.get("dma_signal") or ""),
                     str(item.get("gc_trigger_date") or ""),
+                    int(item.get("must_buy") or 0),
+                    str(item.get("source") or "sheet_main"),
                     sym
                 ))
                 continue
@@ -502,6 +514,8 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                         last_5_high = ?,
                         dma_signal = ?,
                         gc_trigger_date = ?,
+                        must_buy = ?,
+                        source = ?,
                         status = ?
                     WHERE id = ?
                 """, (
@@ -515,6 +529,8 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                     float(item.get("last_5_high") or 0.0),
                     str(item.get("dma_signal") or ""),
                     str(item.get("gc_trigger_date") or ""),
+                    int(item.get("must_buy") or 0),
+                    str(item.get("source") or "sheet_main"),
                     new_status,
                     row["id"]
                 ))
@@ -528,9 +544,10 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                     report_date, stock_name, symbol, section,
                     cmp_report, dma_200, dma_50, trigger_price, status,
                     golden_cross, last_5_high, dma_signal, gc_trigger_date,
+                    must_buy, source,
                     avg_volume_1m, volume_today, vol_pct,
                     sheet_trigger, sheet_stop_loss, sheet_stop_loss_raw
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 item["report_date"], item["stock_name"], sym,
                 item["section"], item["cmp_report"], item["dma_200"],
@@ -539,6 +556,8 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
                 float(item.get("last_5_high") or 0.0),
                 str(item.get("dma_signal") or ""),
                 str(item.get("gc_trigger_date") or ""),
+                int(item.get("must_buy") or 0),
+                str(item.get("source") or "sheet_main"),
                 avg_vol, vol_today, vol_pct,
                 sheet_trig, sheet_sl, sheet_sl_raw
             ))
@@ -557,18 +576,27 @@ def add_watchlist_items(items: List[Dict[str, Any]]) -> int:
         conn.commit()
     return added
 
-def expire_unlisted_watchlist_items(active_symbols: List[str]) -> int:
-    """Marks any PENDING watchlist items not present in active_symbols as EXPIRED."""
+def expire_unlisted_watchlist_items(active_symbols: List[str], source: Optional[str] = "sheet_main") -> int:
+    """Marks any PENDING watchlist items (for the given source) not present in active_symbols as EXPIRED."""
     if not active_symbols:
         return 0
     with get_db() as conn:
         placeholders = ",".join("?" for _ in active_symbols)
-        cursor = conn.execute(f"""
-            UPDATE watchlist 
-            SET status = 'EXPIRED' 
-            WHERE status = 'PENDING' 
-              AND symbol NOT IN ({placeholders})
-        """, list(active_symbols))
+        if source:
+            cursor = conn.execute(f"""
+                UPDATE watchlist 
+                SET status = 'EXPIRED' 
+                WHERE status = 'PENDING'
+                  AND COALESCE(source, 'sheet_main') = ?
+                  AND symbol NOT IN ({placeholders})
+            """, [source] + list(active_symbols))
+        else:
+            cursor = conn.execute(f"""
+                UPDATE watchlist 
+                SET status = 'EXPIRED' 
+                WHERE status = 'PENDING' 
+                  AND symbol NOT IN ({placeholders})
+            """, list(active_symbols))
         conn.commit()
         return cursor.rowcount
 
@@ -695,6 +723,24 @@ def get_active_gc_crossover_symbols(max_sessions: int = 5) -> Dict[str, Dict[str
     return active
 
 
+def get_sheet_universe_name_map() -> Dict[str, str]:
+    """Returns normalized stock_name -> symbol mapping for all stocks in sheet_universe."""
+    def _norm(s: str) -> str:
+        return "".join(c for c in s.lower().replace("&", "and") if c.isalnum())
+
+    with get_db() as conn:
+        rows = conn.execute("SELECT symbol, raw_symbol, stock_name FROM sheet_universe").fetchall()
+        name_map: Dict[str, str] = {}
+        for r in rows:
+            sym = r["symbol"]
+            if r["stock_name"]:
+                name_map[_norm(r["stock_name"])] = sym
+            if r["raw_symbol"]:
+                name_map[_norm(r["raw_symbol"])] = sym
+            name_map[_norm(sym.split(".")[0])] = sym
+        return name_map
+
+
 def get_sheet_universe_symbols() -> List[str]:
     """Returns all normalized symbols currently in the Google Sheet Column A master list."""
     with get_db() as conn:
@@ -767,13 +813,14 @@ def get_pending_watchlist() -> List[Dict[str, Any]]:
                 continue
             seen.add(sym)
 
-            # Strict Filter: Avoid stocks where Volume % < 50%
+            # Strict Filter: Avoid stocks where Volume % < 50% (skip for Bull Run GTT / Must Buy)
+            is_bull_run = (it.get("source") == "bull_run") or bool(it.get("must_buy"))
             vol_pct = float(it.get("vol_pct") or 0.0)
-            if min_vol_pct > 0 and vol_pct > 0 and vol_pct < min_vol_pct:
+            if not is_bull_run and min_vol_pct > 0 and vol_pct > 0 and vol_pct < min_vol_pct:
                 continue
 
-            # Option 1 & Option 4 filter (unless custom sheet trigger or Golden Cross 5D high signal)
-            if not it.get("sheet_trigger") and not it.get("golden_cross"):
+            # Option 1 & Option 4 filter (unless custom trigger, Golden Cross 5D high, or Bull Run)
+            if not it.get("sheet_trigger") and not it.get("golden_cross") and not is_bull_run:
                 cmp = it.get("current_price") or it.get("cmp_report", 0.0)
                 dma_200 = float(it.get("dma_200") or 0.0)
                 dma_50 = float(it.get("dma_50") or 0.0)
@@ -783,8 +830,11 @@ def get_pending_watchlist() -> List[Dict[str, Any]]:
                     continue
             unique_rows.append(it)
 
-        # Prioritize candidates nearest to trigger price first
-        unique_rows.sort(key=lambda it: abs((it.get("current_price") or it.get("cmp_report") or 0.0) - (it.get("trigger_price") or 0.0)) / (it.get("trigger_price") or 1.0))
+        # Prioritize Must Buy first, then candidates nearest to trigger price
+        unique_rows.sort(key=lambda it: (
+            not bool(it.get("must_buy")),
+            abs((it.get("current_price") or it.get("cmp_report") or 0.0) - (it.get("trigger_price") or 0.0)) / (it.get("trigger_price") or 1.0)
+        ))
         return unique_rows
 
 def get_nearest_breakout_candidates(limit: int = 10, min_price: float = None, min_volume: float = None) -> List[Dict[str, Any]]:
@@ -977,9 +1027,10 @@ def get_upcoming_trades(limit: int = 100) -> List[Dict[str, Any]]:
                 continue
             seen_symbols.add(sym)
 
-            # Strict Filter: Avoid stocks where Volume % < 50%
+            # Strict Filter: Avoid stocks where Volume % < 50% (skip for Bull Run GTT / Must Buy)
+            is_bull_run = (it.get("source") == "bull_run") or bool(it.get("must_buy"))
             vol_pct = float(it.get("vol_pct") or 0.0)
-            if min_vol_pct > 0 and vol_pct > 0 and vol_pct < min_vol_pct:
+            if not is_bull_run and min_vol_pct > 0 and vol_pct > 0 and vol_pct < min_vol_pct:
                 continue
 
             cmp = it.get("current_price") or it.get("cmp_report") or 0.0
@@ -987,8 +1038,8 @@ def get_upcoming_trades(limit: int = 100) -> List[Dict[str, Any]]:
             dma_200 = float(it.get("dma_200") or 0.0)
             dma_50 = float(it.get("dma_50") or 0.0)
 
-            # Option 4 & Option 1 filters (unless custom sheet trigger or Golden Cross 5D high signal)
-            if not it.get("sheet_trigger") and not it.get("golden_cross"):
+            # Option 4 & Option 1 filters (unless custom trigger, Golden Cross 5D high, or Bull Run)
+            if not it.get("sheet_trigger") and not it.get("golden_cross") and not is_bull_run:
                 if require_50_dma and dma_50 > 0 and cmp < dma_50:
                     continue
                 if max_buffer_pct > 0 and dma_200 > 0 and cmp > round(dma_200 * (1 + (max_buffer_pct / 100.0)), 2):

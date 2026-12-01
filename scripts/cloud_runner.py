@@ -18,13 +18,13 @@ if sys.platform.startswith("win"):
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 from backend.database import init_db, log_event, export_portfolio_snapshot
-from backend.sheet_reader import fetch_and_process_sheets
+from backend.sheet_reader import fetch_and_process_sheets, fetch_and_process_bull_run_sheet
 from backend.trading_engine import run_trading_cycle
 from backend.notifier import send_daily_email_report
 
 def main():
     parser = argparse.ArgumentParser(description="Paper Trading Cloud Runner")
-    parser.add_argument("--task", choices=["fetch-sheets", "fetch-mail", "trade-cycle", "p2-trade-cycle", "daily-report", "evening-report", "evening-watchlist", "evening-wyckoff", "export-snapshot", "wyckoff-scan"], required=True, help="Task to execute")
+    parser.add_argument("--task", choices=["fetch-sheets", "fetch-mail", "bull-run-sync", "trade-cycle", "p2-trade-cycle", "daily-report", "evening-report", "evening-watchlist", "evening-wyckoff", "export-snapshot", "wyckoff-scan"], required=True, help="Task to execute")
     args = parser.parse_args()
 
     init_db()
@@ -40,8 +40,29 @@ def main():
         if not success:
             sys.exit(1)
 
+    elif args.task == "bull-run-sync":
+        print("[*] Executing Cloud Task: bull-run-sync (9:30 AM IST Bull Run GTT & Must Buy Sheet)")
+        success, msg, items = fetch_and_process_bull_run_sheet()
+        print(f"Result: {msg}")
+        export_portfolio_snapshot()
+        if not success:
+            sys.exit(1)
+
     elif args.task == "trade-cycle":
         print("[*] Executing Cloud Task: trade-cycle (Portfolio 1: 200 DMA + Portfolio 2: Wyckoff Swing)")
+        # Every morning at/after 9:30 AM IST (09:25 - 10:15 window), ensure Bull Run GTT sheet is synced once today
+        from datetime import datetime
+        import pytz
+        from backend.database import is_notification_sent, record_notification_sent
+        now_ist = datetime.now(pytz.timezone("Asia/Kolkata"))
+        today_str = now_ist.strftime("%Y-%m-%d")
+        if now_ist.weekday() < 5 and ((now_ist.hour == 9 and now_ist.minute >= 25) or (now_ist.hour == 10 and now_ist.minute <= 15)):
+            if not is_notification_sent(today_str, "BULL_RUN_MORNING_930"):
+                ok_br, msg_br, _ = fetch_and_process_bull_run_sheet()
+                print(f"[+] Morning Bull Run sync: {msg_br}")
+                if ok_br:
+                    record_notification_sent(today_str, "BULL_RUN_MORNING_930", msg_br)
+
         from backend.trading_engine import run_trading_cycle, run_p2_trading_cycle
         summary1 = run_trading_cycle(force_market_open=False)
         print(f"Portfolio 1 Result: {len(summary1.get('buys_triggered', []))} buys, {len(summary1.get('targets_hit', []))} targets, {len(summary1.get('stop_losses_hit', []))} stop-losses.")

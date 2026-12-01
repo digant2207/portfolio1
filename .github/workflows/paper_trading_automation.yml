@@ -21,6 +21,7 @@ on:
           - all
           - daily-report
           - fetch-sheets
+          - bull-run-sync
           - fetch-mail
           - trade-cycle
           - evening-watchlist
@@ -70,6 +71,8 @@ jobs:
             python scripts/cloud_runner.py --task daily-report
           elif [ "$MANUAL_INPUT" == "fetch-sheets" ] || [ "$MANUAL_INPUT" == "fetch-mail" ]; then
             python scripts/cloud_runner.py --task fetch-sheets
+          elif [ "$MANUAL_INPUT" == "bull-run-sync" ]; then
+            python scripts/cloud_runner.py --task bull-run-sync
           elif [ "$MANUAL_INPUT" == "trade-cycle" ]; then
             python scripts/cloud_runner.py --task trade-cycle
           elif [ "$MANUAL_INPUT" == "wyckoff-scan" ]; then

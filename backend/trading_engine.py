@@ -249,13 +249,12 @@ def run_trading_cycle(force_market_open: bool = False) -> Dict[str, Any]:
     sold_today_symbols = get_sold_today_symbols()
     universe_symbols = set(get_sheet_universe_symbols())
 
-    # Rule: If more than one candidate in upcoming trades, prioritize the one nearest to trigger
+    # Rule: Prioritize Must Buy signals first, then nearest to trigger
     def _trigger_distance(it):
         c = prices.get(it["symbol"]) or it.get("current_price") or it.get("cmp_report") or 0.0
         t = it.get("trigger_price") or 0.0
-        if t > 0 and c > 0:
-            return abs(c - t) / t
-        return 999999.0
+        dist = abs(c - t) / t if (t > 0 and c > 0) else 999999.0
+        return (not bool(it.get("must_buy")), dist)
 
     pending_items.sort(key=_trigger_distance)
 
@@ -272,6 +271,10 @@ def run_trading_cycle(force_market_open: bool = False) -> Dict[str, Any]:
                 continue
             if sym in open_symbols:
                 continue
+            # Double-check DB to guarantee no duplicate symbol in open positions ("no same stock twice in portfolio")
+            if cursor.execute("SELECT id FROM positions WHERE symbol = ? AND status = 'OPEN'", (sym,)).fetchone():
+                open_symbols.add(sym)
+                continue
 
             # CRITICAL RULE: If stock was sold today, do NOT consider or buy again today!
             if sym in sold_today_symbols:
@@ -285,14 +288,23 @@ def run_trading_cycle(force_market_open: bool = False) -> Dict[str, Any]:
             
             trigger_price = item["trigger_price"]
             is_gc = bool(item.get("golden_cross"))
+            is_must_buy = bool(item.get("must_buy"))
+            is_bull_run = (item.get("source") == "bull_run") or is_must_buy
             
             # Condition 1:
-            # - Golden Cross (Death Cross -> Golden Cross): CMP strictly above Last 5 Trading Session High
-            # - Standard 200 DMA + 1% / Custom Trigger: CMP >= trigger_price
-            buy_triggered = (cmp > trigger_price) if is_gc else (cmp >= trigger_price)
+            # - Bull Run 'Must Buy' signal: buy immediately
+            # - Bull Run GTT / Golden Cross 5D High: buy when live CMP strictly > trigger_price
+            # - Standard 200 DMA + 1% / Custom Trigger: buy when CMP >= trigger_price
+            if is_must_buy:
+                buy_triggered = True
+            elif is_gc or is_bull_run:
+                buy_triggered = (cmp > trigger_price)
+            else:
+                buy_triggered = (cmp >= trigger_price)
+
             if buy_triggered:
-                # If standard breakout (not custom sheet trigger or Golden Cross 5D high), apply Option 4 & Option 1 filters
-                if not item.get("sheet_trigger") and not is_gc:
+                # If standard breakout (not custom trigger, Golden Cross 5D high, or Bull Run), apply Option 4 & Option 1 filters
+                if not item.get("sheet_trigger") and not is_gc and not is_bull_run:
                     dma_200 = float(item.get("dma_200") or 0.0)
                     dma_50 = float(item.get("dma_50") or 0.0)
 
@@ -320,9 +332,9 @@ def run_trading_cycle(force_market_open: bool = False) -> Dict[str, Any]:
                     log_event("WARNING", f"Trigger reached for {sym} @ ₹{cmp}, but ignored: 1-month avg volume ({int(avg_vol):,}) is below required minimum of {int(min_1m_avg_vol):,} shares.", conn=conn)
                     continue
 
-                # Condition 3b: Filter out low volume % stocks (Today's Volume vs 1-Month Avg Volume < 50%)
+                # Condition 3b: Filter out low volume % stocks (skip for Bull Run GTT / Must Buy)
                 vol_pct = float(item.get("vol_pct") or 0.0)
-                if min_vol_pct > 0 and vol_pct > 0 and vol_pct < min_vol_pct:
+                if not is_bull_run and min_vol_pct > 0 and vol_pct > 0 and vol_pct < min_vol_pct:
                     log_event("WARNING", f"Trigger reached for {sym} @ ₹{cmp}, but avoided: Volume % ({vol_pct}%) is below minimum required {min_vol_pct}%.", conn=conn)
                     continue
                 
@@ -385,7 +397,14 @@ def run_trading_cycle(force_market_open: bool = False) -> Dict[str, Any]:
                 current_pos_count += 1
                 open_symbols.add(sym)
                 
-                rule_tag = " [GOLDEN CROSS > 5D HIGH]" if is_gc else ""
+                if is_must_buy:
+                    rule_tag = " [BULL RUN: MUST BUY]"
+                elif is_bull_run:
+                    rule_tag = " [BULL RUN > GTT TRIGGER]"
+                elif is_gc:
+                    rule_tag = " [GOLDEN CROSS > 5D HIGH]"
+                else:
+                    rule_tag = ""
                 msg = f"🚀 BUY TRIGGERED{rule_tag}: Bought {qty} shares of {sym} @ ₹{cmp} (Inv: ₹{invested}, SL: ₹{sl_price} [-2%], Tgt: ₹{target_price} [+5%])"
                 log_event("TRADE", msg, conn=conn)
                 

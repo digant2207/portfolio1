@@ -683,3 +683,121 @@ def fetch_and_process_sheets() -> Tuple[bool, str, List[Dict[str, Any]]]:
         log_event("INFO", f"Evening candidate watchlist for {today_str} already dispatched today. Skipping duplicate notifications.")
 
     return True, f"Successfully fetched {len(candidates)} candidate stocks from Google Sheets. {added} added to watchlist ({custom_trig_count} custom triggers, {dma_trig_count} 200 DMA + 1% triggers).", candidates
+
+
+def parse_bull_run_sheet(
+    csv_text: str,
+    universe_name_map: Dict[str, str],
+) -> List[Dict[str, Any]]:
+    """
+    Parses the 'Stocks In Bull Run' tab (gid=27029997):
+      Columns: Stocks In Bull Run Stock Name, CMP, Differance from 200 DMA,
+               Trigger Price for GTT, Last 5 Trading Session High, Signal
+    - Only includes stocks matched in sheet_universe (master stock list).
+    - Sets must_buy=1 if Signal contains 'Must Buy'.
+    - Sets trigger_price = Trigger Price for GTT (buying when CMP > Trigger Price for GTT).
+    """
+    def _norm(s: str) -> str:
+        return "".join(c for c in s.lower().replace("&", "and") if c.isalnum())
+
+    cfg = load_config()
+    min_price = cfg.get("min_stock_price", 20.0)
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    results: List[Dict[str, Any]] = []
+    seen = set()
+
+    reader = csv.DictReader(io.StringIO(csv_text))
+    for raw_row in reader:
+        try:
+            row = {k.strip(): v.strip() for k, v in raw_row.items() if k}
+            raw_name = (
+                row.get("Stocks In Bull Run Stock Name")
+                or row.get("Stock Name")
+                or row.get("Symbol")
+                or ""
+            ).strip()
+            if not raw_name:
+                continue
+
+            symbol = universe_name_map.get(_norm(raw_name))
+            if not symbol or symbol in seen:
+                continue
+            seen.add(symbol)
+
+            cmp_val = parse_number(row.get("CMP") or row.get("Current Price (₹)") or row.get("Current Price"))
+            gtt_trigger = parse_number(row.get("Trigger Price for GTT") or row.get("Trigger"))
+            last_5_high = parse_number(row.get("Last 5 Trading Session High") or row.get("Last 5 Trading Session High (₹)"))
+            signal_str = str(row.get("Signal", "")).strip()
+            is_must_buy = "must buy" in signal_str.lower()
+
+            if cmp_val <= min_price:
+                continue
+            if not is_must_buy and gtt_trigger <= 0:
+                continue
+
+            trigger_price = round(gtt_trigger, 2) if gtt_trigger > 0 else round(cmp_val, 2)
+            results.append({
+                "report_date": today_str,
+                "stock_name": raw_name,
+                "symbol": symbol,
+                "section": "above_200_dma",
+                "cmp_report": cmp_val,
+                "dma_200": 0.0,
+                "dma_50": 0.0,
+                "trigger_price": trigger_price,
+                "sheet_trigger": trigger_price,
+                "sheet_stop_loss": None,
+                "sheet_stop_loss_raw": None,
+                "avg_volume_1m": 0.0,
+                "volume_today": 0.0,
+                "vol_pct": 0.0,
+                "golden_cross": 0,
+                "last_5_high": round(last_5_high, 2) if last_5_high > 0 else 0.0,
+                "dma_signal": signal_str,
+                "gc_trigger_date": "",
+                "must_buy": 1 if is_must_buy else 0,
+                "source": "bull_run",
+            })
+        except Exception:
+            continue
+    return results
+
+
+def fetch_and_process_bull_run_sheet() -> Tuple[bool, str, List[Dict[str, Any]]]:
+    """
+    Morning 9:30 AM IST sync for the 'Stocks In Bull Run' tab (gid=27029997).
+    Only matches stocks present in sheet_universe, adds GTT trigger & Must Buy candidates
+    into watchlist (source='bull_run'), and expires old bull_run entries not in the tab.
+    """
+    cfg = load_config()
+    sheet_id = cfg.get("google_sheet_id") or cfg.get("google_sheet_id_1") or DEFAULT_SHEET_ID
+    bull_gid = int(cfg.get("bull_run_sheet_gid", 27029997))
+
+    from .database import get_sheet_universe_name_map, expire_unlisted_watchlist_items
+    name_map = get_sheet_universe_name_map()
+    if not name_map:
+        # Ensure sheet_universe is populated from gid=0 first
+        fetch_and_process_sheets()
+        name_map = get_sheet_universe_name_map()
+
+    ok, msg, csv_text = fetch_sheet_csv(sheet_id, gid=bull_gid)
+    if not ok:
+        log_event("ERROR", f"Failed to fetch Bull Run sheet (gid={bull_gid}): {msg}")
+        return False, f"Bull Run sheet fetch failed: {msg}", []
+
+    candidates = parse_bull_run_sheet(csv_text, name_map)
+    if not candidates:
+        expired = expire_unlisted_watchlist_items(["__NONE__"], source="bull_run")
+        log_event("INFO", f"Bull Run sheet (gid={bull_gid}) checked: 0 matching candidates (expired {expired} old bull_run entries).")
+        return True, "0 Bull Run candidates matched.", []
+
+    added = add_watchlist_items(candidates)
+    active_syms = [c["symbol"] for c in candidates]
+    expired = expire_unlisted_watchlist_items(active_syms, source="bull_run")
+    must_buy_cnt = sum(1 for c in candidates if c.get("must_buy"))
+    log_event(
+        "INFO",
+        f"Bull Run Sheet (9:30 AM sync): Loaded {len(candidates)} stocks from gid={bull_gid} "
+        f"({must_buy_cnt} Must Buy, {len(candidates) - must_buy_cnt} GTT watch). {added} new, {expired} expired."
+    )
+    return True, f"Loaded {len(candidates)} Bull Run candidates ({must_buy_cnt} Must Buy).", candidates
