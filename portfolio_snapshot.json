@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02 18:31:29 IST",
+  "generated_at": "2026-12-02 18:45:58 IST",
   "date": "2026-12-02",
   "indices": {
     "NIFTY_50": {
@@ -894,6 +894,39 @@
     }
   ],
   "upcoming_trades": [
+    {
+      "id": 853,
+      "report_date": "2026-12-02",
+      "stock_name": "Bharat Electronics Ltd",
+      "symbol": "BEL.NS",
+      "section": "above_200_dma",
+      "cmp_report": 417.5,
+      "dma_200": 413.26,
+      "trigger_price": 417.39,
+      "status": "PENDING",
+      "current_price": null,
+      "last_checked": null,
+      "created_at": "2026-12-02 13:15:57",
+      "golden_cross": 0,
+      "avg_volume_1m": 11775419.0,
+      "sheet_trigger": null,
+      "sheet_stop_loss": null,
+      "sheet_stop_loss_raw": null,
+      "dma_50": 388.32,
+      "volume_today": 9644189.0,
+      "vol_pct": 81.9,
+      "last_5_high": 423.65,
+      "dma_signal": "Death Cross",
+      "gc_trigger_date": "",
+      "must_buy": 0,
+      "source": "sheet_main",
+      "distance_pct": -0.03,
+      "abs_distance_pct": 0.03,
+      "proximity_pct": 100.0,
+      "is_crossed": true,
+      "est_quantity": 23,
+      "est_allocation": 10000.0
+    },
     {
       "id": 849,
       "report_date": "2026-12-02",
