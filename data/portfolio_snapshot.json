@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-08 15:15:42 IST",
+  "generated_at": "2026-12-08 15:30:51 IST",
   "date": "2026-12-08",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
-      "price": 25936.7,
-      "change": 91.05,
-      "change_pct": 0.35,
+      "price": 25931.2,
+      "change": 85.55,
+      "change_pct": 0.33,
       "prev_close": 25845.65,
       "status": "UP"
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 84566.82,
-      "change": 366.97,
-      "change_pct": 0.44,
+      "price": 84556.24,
+      "change": 356.39,
+      "change_pct": 0.42,
       "prev_close": 84199.85,
       "status": "UP"
     }
