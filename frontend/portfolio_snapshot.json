@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09 17:46:06 IST",
+  "generated_at": "2026-12-09 18:01:14 IST",
   "date": "2026-12-09",
   "indices": {
     "NIFTY_50": {
@@ -12,9 +12,9 @@
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 84492.79,
-      "change": -46.25,
-      "change_pct": -0.05,
+      "price": 84512.45,
+      "change": -26.59,
+      "change_pct": -0.03,
       "prev_close": 84539.04,
       "status": "DOWN"
     }
@@ -1924,20 +1924,20 @@
       "symbol": "RAINBOW.NS",
       "section": "above_200_dma",
       "cmp_report": 1341.0,
-      "dma_200": 1329.53,
-      "trigger_price": 1342.83,
+      "dma_200": 1329.59,
+      "trigger_price": 1342.89,
       "status": "PENDING",
       "current_price": 1262.7,
       "last_checked": "2026-12-01 05:30:48",
       "created_at": "2026-09-24 04:59:20",
       "golden_cross": 0,
-      "avg_volume_1m": 158837.0,
+      "avg_volume_1m": 160214.0,
       "sheet_trigger": null,
       "sheet_stop_loss": null,
       "sheet_stop_loss_raw": null,
-      "dma_50": 1260.33,
+      "dma_50": 1262.0,
       "volume_today": 186387.0,
-      "vol_pct": 117.34,
+      "vol_pct": 116.34,
       "last_5_high": 1367.0,
       "dma_signal": "Death Cross",
       "gc_trigger_date": "",
