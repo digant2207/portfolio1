@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-11 15:15:45 IST",
+  "generated_at": "2026-12-11 15:30:51 IST",
   "date": "2026-12-11",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
-      "price": 25915.65,
-      "change": 193.2,
-      "change_pct": 0.75,
+      "price": 25941.95,
+      "change": 219.5,
+      "change_pct": 0.85,
       "prev_close": 25722.45,
       "status": "UP"
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 84591.1,
-      "change": 622.73,
-      "change_pct": 0.74,
+      "price": 84581.38,
+      "change": 613.01,
+      "change_pct": 0.73,
       "prev_close": 83968.37,
       "status": "UP"
     }
