@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14 17:16:00 IST",
+  "generated_at": "2026-12-14 17:31:15 IST",
   "date": "2026-12-14",
   "indices": {
     "NIFTY_50": {
@@ -1909,13 +1909,13 @@
       "last_checked": "2026-12-14 09:45:38",
       "created_at": "2026-09-23 06:59:27",
       "golden_cross": 1,
-      "avg_volume_1m": 339005.0,
+      "avg_volume_1m": 338167.0,
       "sheet_trigger": null,
       "sheet_stop_loss": null,
       "sheet_stop_loss_raw": null,
       "dma_50": 56.17,
       "volume_today": 322246.0,
-      "vol_pct": 95.06,
+      "vol_pct": 95.29,
       "last_5_high": 57.75,
       "dma_signal": "Golden Cross",
       "gc_trigger_date": "2026-12-08",
