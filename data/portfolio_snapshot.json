@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-16 20:21:04 IST",
+  "generated_at": "2026-12-16 20:31:55 IST",
   "date": "2026-12-16",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
       "price": 25666.7,
-      "change": -272.55,
+      "change": -272.85,
       "change_pct": -1.05,
-      "prev_close": 25939.25,
+      "prev_close": 25939.55,
       "status": "DOWN"
     },
     "SENSEX": {
