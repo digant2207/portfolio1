@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-16 17:46:05 IST",
+  "generated_at": "2026-12-16 18:01:08 IST",
   "date": "2026-12-16",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
       "price": 25666.7,
-      "change": -272.55,
+      "change": -272.85,
       "change_pct": -1.05,
-      "prev_close": 25939.25,
+      "prev_close": 25939.55,
       "status": "DOWN"
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 83528.36,
-      "change": -960.64,
-      "change_pct": -1.14,
+      "price": 83537.32,
+      "change": -951.68,
+      "change_pct": -1.13,
       "prev_close": 84489.0,
       "status": "DOWN"
     }
@@ -1670,8 +1670,8 @@
       "symbol": "HPL.NS",
       "section": "above_200_dma",
       "cmp_report": 323.3,
-      "dma_200": 312.42,
-      "trigger_price": 315.54,
+      "dma_200": 312.51,
+      "trigger_price": 315.64,
       "status": "PENDING",
       "current_price": 317.16,
       "last_checked": "2026-12-14 03:45:35",
@@ -1681,7 +1681,7 @@
       "sheet_trigger": null,
       "sheet_stop_loss": null,
       "sheet_stop_loss_raw": null,
-      "dma_50": 253.0,
+      "dma_50": 254.52,
       "volume_today": 24082932.0,
       "vol_pct": 914.67,
       "last_5_high": 338.67,
@@ -1689,8 +1689,8 @@
       "gc_trigger_date": "",
       "must_buy": 0,
       "source": "sheet_main",
-      "distance_pct": -0.51,
-      "abs_distance_pct": 0.51,
+      "distance_pct": -0.48,
+      "abs_distance_pct": 0.48,
       "proximity_pct": 100.5,
       "is_crossed": true,
       "est_quantity": 31,
