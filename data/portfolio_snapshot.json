@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17 17:46:06 IST",
+  "generated_at": "2026-12-17 18:00:56 IST",
   "date": "2026-12-17",
   "indices": {
     "NIFTY_50": {
@@ -12,11 +12,11 @@
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 83586.55,
-      "change": 58.31,
-      "change_pct": 0.07,
+      "price": 83527.41,
+      "change": -0.83,
+      "change_pct": -0.0,
       "prev_close": 83528.24,
-      "status": "UP"
+      "status": "DOWN"
     }
   },
   "portfolio": {
@@ -1783,20 +1783,20 @@
       "symbol": "LT.NS",
       "section": "above_200_dma",
       "cmp_report": 4290.0,
-      "dma_200": 3953.64,
+      "dma_200": 3955.31,
       "trigger_price": 4357.9,
       "status": "PENDING",
       "current_price": 4290.5,
       "last_checked": "2026-12-17 09:45:34",
       "created_at": "2026-12-01 11:30:44",
       "golden_cross": 1,
-      "avg_volume_1m": 1761579.0,
+      "avg_volume_1m": 1749195.0,
       "sheet_trigger": null,
       "sheet_stop_loss": null,
       "sheet_stop_loss_raw": null,
-      "dma_50": 3967.94,
+      "dma_50": 3974.25,
       "volume_today": 1489158.0,
-      "vol_pct": 84.54,
+      "vol_pct": 85.13,
       "last_5_high": 4357.9,
       "dma_signal": "Golden Cross",
       "gc_trigger_date": "2026-12-16",
