@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18 17:16:07 IST",
+  "generated_at": "2026-12-18 17:31:11 IST",
   "date": "2026-12-18",
   "indices": {
     "NIFTY_50": {
@@ -12,9 +12,9 @@
     },
     "SENSEX": {
       "name": "SENSEX",
-      "price": 83912.12,
-      "change": 384.71,
-      "change_pct": 0.46,
+      "price": 83654.4,
+      "change": 126.99,
+      "change_pct": 0.15,
       "prev_close": 83527.41,
       "status": "UP"
     }
