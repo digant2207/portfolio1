@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-25 22:40:28 IST",
-  "date": "2026-12-25",
+  "generated_at": "2026-12-26 23:24:26 IST",
+  "date": "2026-12-26",
   "indices": {
     "NIFTY_50": {
       "name": "NIFTY 50",
@@ -1221,7 +1221,7 @@
   "p2_watchlist": [
     {
       "id": 127,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "BBL.NS",
       "symbol": "BBL.NS",
       "cmp_report": 2815.0,
@@ -1250,7 +1250,7 @@
     },
     {
       "id": 121,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "SJVN.NS",
       "symbol": "SJVN.NS",
       "cmp_report": 62.20000076293945,
@@ -1279,7 +1279,7 @@
     },
     {
       "id": 114,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "ENGINERSIN.NS",
       "symbol": "ENGINERSIN.NS",
       "cmp_report": 333.6499938964844,
@@ -1308,7 +1308,7 @@
     },
     {
       "id": 126,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "YESBANK.NS",
       "symbol": "YESBANK.NS",
       "cmp_report": 19.690000534057617,
@@ -1366,7 +1366,7 @@
     },
     {
       "id": 124,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "MGL.NS",
       "symbol": "MGL.NS",
       "cmp_report": 1117.5999755859375,
@@ -1395,7 +1395,7 @@
     },
     {
       "id": 123,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "LUMAXIND.NS",
       "symbol": "LUMAXIND.NS",
       "cmp_report": 5693.5,
@@ -1424,7 +1424,7 @@
     },
     {
       "id": 116,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "INOXINDIA.NS",
       "symbol": "INOXINDIA.NS",
       "cmp_report": 2686.800048828125,
@@ -1453,7 +1453,7 @@
     },
     {
       "id": 117,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "LT.NS",
       "symbol": "LT.NS",
       "cmp_report": 4220.0,
@@ -1540,7 +1540,7 @@
     },
     {
       "id": 122,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "BOROSCI.NS",
       "symbol": "BOROSCI.NS",
       "cmp_report": 114.8499984741211,
@@ -1772,7 +1772,7 @@
     },
     {
       "id": 120,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "INTLCONV.NS",
       "symbol": "INTLCONV.NS",
       "cmp_report": 72.91000366210938,
@@ -1830,7 +1830,7 @@
     },
     {
       "id": 74,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "BOROLTD.NS",
       "symbol": "BOROLTD.NS",
       "cmp_report": 317.1499938964844,
@@ -1859,7 +1859,7 @@
     },
     {
       "id": 118,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "OLECTRA.NS",
       "symbol": "OLECTRA.NS",
       "cmp_report": 969.3499755859375,
@@ -1946,7 +1946,7 @@
     },
     {
       "id": 106,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "HPL.NS",
       "symbol": "HPL.NS",
       "cmp_report": 293.3699951171875,
@@ -2004,7 +2004,7 @@
     },
     {
       "id": 125,
-      "report_date": "2026-12-25",
+      "report_date": "2026-12-26",
       "stock_name": "RAJOOENG.NS",
       "symbol": "RAJOOENG.NS",
       "cmp_report": 52.27000045776367,
